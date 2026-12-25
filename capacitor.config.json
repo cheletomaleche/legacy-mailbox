@@ -1,0 +1,8 @@
+{
+  "appId": "app.legacymailbox.mail",
+  "appName": "Legacy MailBox",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": true
+  }
+}

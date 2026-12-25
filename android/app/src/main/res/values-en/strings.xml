@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="shortcut_compose_short">Compose</string>
+    <string name="shortcut_compose_long">Compose new email</string>
+    <string name="shortcut_inbox_short">Inbox</string>
+    <string name="shortcut_inbox_long">Open and sync inbox</string>
+    <string name="shortcut_starred_short">Starred</string>
+    <string name="shortcut_starred_long">Open starred mail</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search mailbox</string>
+</resources>

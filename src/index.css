@@ -1,0 +1,305 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "CambriaLatin", "Cambria", "Caladea", "Noto Sans CJK TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "CambriaLatin", "Cambria", "Caladea", "Noto Sans CJK TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "CambriaLatin", "Cambria", "Caladea", "Noto Sans CJK TC", "Noto Sans TC", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #FFFFFF;
+  --color-subtle: #F8F9FB;
+  --color-hover: #F1F5F9;
+  --color-active: #EFF4FF;
+  --color-hairline: #E5E7EB;
+  --color-ink: #0F172A;
+  --color-ink-secondary: #475569;
+  --color-ink-muted: #64748B;
+  --color-accent: #2563EB;
+  --color-accent-hover: #1D4ED8;
+}
+
+:root {
+  color-scheme: light;
+  --surface-canvas: #FFFFFF;
+  --surface-subtle: #F8F9FB;
+  --surface-hover: #F1F5F9;
+  --surface-active: #EFF4FF;
+  --surface-pill: #E2E8F0;
+  --border-hairline: #E5E7EB;
+  --border-strong: #CBD5E1;
+  --ink-primary: #0F172A;
+  --ink-body: #1E293B;
+  --ink-secondary: #334155;
+  --ink-subtle: #475569;
+  --ink-muted: #64748B;
+  --ink-faint: #94A3B8;
+  --accent-bg: #2563EB;
+  --accent-bg-hover: #1D4ED8;
+  --accent-text: #1D4ED8;
+  --accent-border: #BFDBFE;
+
+  /* Scalable typography defaults (Standard / md — larger than original for clear mobile readability) */
+  --fs-folder: 16px;
+  --fs-folder-count: 13.5px;
+  --fs-list-header: 17px;
+  --fs-list-sender: 14px;
+  --fs-list-subject: 15.5px;
+  --fs-list-snippet: 13.5px;
+  --fs-reader-title: 21px;
+  --fs-reader-body: 16px;
+  --fs-compose-body: 16px;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --surface-canvas: #0F172A;
+  --surface-subtle: #0B1120;
+  --surface-hover: #1E293B;
+  --surface-active: #172554;
+  --surface-pill: #1E293B;
+  --border-hairline: #1E293B;
+  --border-strong: #334155;
+  --ink-primary: #F1F5F9;
+  --ink-body: #E2E8F0;
+  --ink-secondary: #CBD5E1;
+  --ink-subtle: #94A3B8;
+  --ink-muted: #94A3B8;
+  --ink-faint: #64748B;
+  --accent-bg: #3B82F6;
+  --accent-bg-hover: #2563EB;
+  --accent-text: #93C5FD;
+  --accent-border: #1E40AF;
+}
+
+/* User-selectable font scale presets */
+:root[data-font-size="sm"] {
+  --fs-folder: 14px;
+  --fs-folder-count: 12px;
+  --fs-list-header: 15.5px;
+  --fs-list-sender: 12.5px;
+  --fs-list-subject: 14px;
+  --fs-list-snippet: 12.5px;
+  --fs-reader-title: 19px;
+  --fs-reader-body: 14.5px;
+  --fs-compose-body: 14.5px;
+}
+
+:root[data-font-size="md"] {
+  --fs-folder: 16px;
+  --fs-folder-count: 13.5px;
+  --fs-list-header: 17px;
+  --fs-list-sender: 14px;
+  --fs-list-subject: 15.5px;
+  --fs-list-snippet: 13.5px;
+  --fs-reader-title: 21px;
+  --fs-reader-body: 16px;
+  --fs-compose-body: 16px;
+}
+
+:root[data-font-size="lg"] {
+  --fs-folder: 18px;
+  --fs-folder-count: 15px;
+  --fs-list-header: 19px;
+  --fs-list-sender: 15.5px;
+  --fs-list-subject: 17.5px;
+  --fs-list-snippet: 15px;
+  --fs-reader-title: 24px;
+  --fs-reader-body: 18px;
+  --fs-compose-body: 18px;
+}
+
+:root[data-font-size="xl"] {
+  --fs-folder: 20px;
+  --fs-folder-count: 16.5px;
+  --fs-list-header: 21px;
+  --fs-list-sender: 17px;
+  --fs-list-subject: 19px;
+  --fs-list-snippet: 16.5px;
+  --fs-reader-title: 27px;
+  --fs-reader-body: 20px;
+  --fs-compose-body: 20px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    overscroll-behavior-y: none;
+    font-family: var(--font-sans);
+    color: var(--ink-primary);
+    background-color: var(--surface-subtle);
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  [role="button"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .no-touch-callout,
+  .no-touch-callout * {
+    -webkit-touch-callout: none !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
+  }
+
+  .no-touch-callout {
+    touch-action: pan-y;
+  }
+
+  .mail-row-opt {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 92px;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+/* Global dark-mode surface & ink adaptation for legacy light utility tokens */
+.dark .bg-white {
+  background-color: #0F172A !important;
+}
+.dark .bg-\[\#F8F9FB\],
+.dark .bg-\[\#F8F9FB\]\/60,
+.dark .bg-\[\#F8F9FB\]\/70 {
+  background-color: #0B1120 !important;
+}
+.dark .bg-\[\#F1F5F9\],
+.dark .bg-\[\#E2E8F0\]\/60 {
+  background-color: #1E293B !important;
+}
+.dark .bg-\[\#EFF4FF\],
+.dark .bg-\[\#EFF4FF\]\/60 {
+  background-color: #172554 !important;
+}
+.dark .bg-\[\#FEF2F2\] {
+  background-color: #2B1418 !important;
+}
+.dark .bg-\[\#F0FDF4\] {
+  background-color: #0E291A !important;
+}
+.dark .bg-\[\#FFFBEB\] {
+  background-color: #2B200B !important;
+}
+.dark .bg-\[\#FEF3C7\]\/60 {
+  background-color: rgba(180, 83, 9, 0.25) !important;
+}
+.dark .border-\[\#E5E7EB\],
+.dark .divide-\[\#E5E7EB\] > :not(:last-child),
+.dark .divide-\[\#E5E7EB\]\/80 > :not(:last-child) {
+  border-color: #1E293B !important;
+}
+.dark .border-\[\#CBD5E1\] {
+  border-color: #334155 !important;
+}
+.dark .border-\[\#BFDBFE\] {
+  border-color: #1E40AF !important;
+}
+.dark .border-\[\#FECACA\] {
+  border-color: #7F1D1D !important;
+}
+.dark .border-\[\#BBF7D0\] {
+  border-color: #166534 !important;
+}
+.dark .border-\[\#FDE68A\] {
+  border-color: #854D0E !important;
+}
+.dark .text-\[\#0F172A\] {
+  color: #F1F5F9 !important;
+}
+.dark .text-\[\#1E293B\] {
+  color: #E2E8F0 !important;
+}
+.dark .text-\[\#334155\] {
+  color: #CBD5E1 !important;
+}
+.dark .text-\[\#475569\] {
+  color: #94A3B8 !important;
+}
+.dark .text-\[\#64748B\] {
+  color: #94A3B8 !important;
+}
+.dark .text-\[\#1D4ED8\],
+.dark .text-\[\#1E3A8A\] {
+  color: #93C5FD !important;
+}
+.dark .text-\[\#991B1B\],
+.dark .text-\[\#B91C1C\] {
+  color: #FCA5A5 !important;
+}
+.dark .text-\[\#166534\] {
+  color: #86EFAC !important;
+}
+.dark .text-\[\#92400E\] {
+  color: #FDE68A !important;
+}
+.dark .hover\:bg-\[\#F8F9FB\]:hover,
+.dark .hover\:bg-\[\#F1F5F9\]:hover,
+.dark .hover\:bg-\[\#E2E8F0\]\/60:hover {
+  background-color: #1E293B !important;
+}
+.dark .hover\:bg-\[\#EFF4FF\]:hover,
+.dark .hover\:bg-\[\#DBEAFE\]:hover {
+  background-color: #1E3A8A !important;
+}
+.dark .hover\:bg-\[\#FEF2F2\]:hover {
+  background-color: #3B161B !important;
+}
+.dark .hover\:text-\[\#0F172A\]:hover {
+  color: #F8FAFC !important;
+}
+
+/* Subtle, crisp custom scrollbar for desktop mail panes */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.14);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.28);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.42);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

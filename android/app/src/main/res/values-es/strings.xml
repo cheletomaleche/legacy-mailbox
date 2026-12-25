@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="shortcut_compose_short">Redactar</string>
+    <string name="shortcut_compose_long">Redactar correo nuevo</string>
+    <string name="shortcut_inbox_short">Recibidos</string>
+    <string name="shortcut_inbox_long">Abrir y sincronizar buzón</string>
+    <string name="shortcut_starred_short">Destacados</string>
+    <string name="shortcut_starred_long">Abrir correos destacados</string>
+    <string name="shortcut_search_short">Buscar</string>
+    <string name="shortcut_search_long">Buscar en el buzón</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Legacy MailBox</string>
+    <string name="title_activity_main">Legacy MailBox</string>
+    <string name="package_name">app.legacymailbox.mail</string>
+    <string name="custom_url_scheme">app.legacymailbox.mail</string>
+    <string name="shortcut_compose_short">撰寫郵件</string>
+    <string name="shortcut_compose_long">撰寫新郵件</string>
+    <string name="shortcut_inbox_short">收件匣</string>
+    <string name="shortcut_inbox_long">開啟並同步收件匣</string>
+    <string name="shortcut_starred_short">星號郵件</string>
+    <string name="shortcut_starred_long">開啟星號郵件</string>
+    <string name="shortcut_search_short">搜尋郵件</string>
+    <string name="shortcut_search_long">搜尋信箱郵件</string>
+</resources>

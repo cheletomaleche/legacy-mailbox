@@ -1,0 +1,5 @@
+{
+  "name": "Legacy MailBox",
+  "description": "Privacy-first POP3/IMAP/SMTP email client for Android with isolated BouncyCastle TLS 1.0/1.1 compatibility and TOFU certificate pinning.",
+  "requestFramePermissions": []
+}

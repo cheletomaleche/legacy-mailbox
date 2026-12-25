@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy — Legacy MailBox</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+      line-height: 1.65;
+    }
+    h1, h2 { line-height: 1.3; }
+    .meta { color: #64748b; font-size: 0.9rem; margin-bottom: 2rem; }
+    .card {
+      border: 1px solid rgba(100, 116, 139, 0.25);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      margin: 1.25rem 0;
+    }
+    hr { border: 0; border-top: 1px solid rgba(100, 116, 139, 0.25); margin: 2.5rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Privacy Policy — Legacy MailBox</h1>
+  <p class="meta">Effective Date: December 25, 2026 · Package ID: <code>app.legacymailbox.mail</code></p>
+
+  <div class="card">
+    <strong>Short Summary:</strong> Legacy MailBox is a 100% direct-connection email client. It connects directly from your Android device to the mail server you configure. We do not operate any cloud proxy, do not collect personal data, do not display ads, and do not track usage.
+  </div>
+
+  <h2>1. Data We Do Not Collect</h2>
+  <p>Legacy MailBox does not collect, transmit, sell, or share any personal information, email credentials, message contents, attachments, contacts, or analytics with the developer or any third party.</p>
+
+  <h2>2. Direct Mail Server Connections</h2>
+  <p>When you configure a POP3, IMAP, or SMTP account, the app communicates directly with the hostname and port you specify. Your credentials and emails are transmitted solely between your device and your chosen mail server.</p>
+
+  <h2>3. Local Storage &amp; Security</h2>
+  <ul>
+    <li><strong>Credentials:</strong> Saved locally on your device using Android Keystore AES-256-GCM encryption (only when you enable "Remember sign-in").</li>
+    <li><strong>Cached Mail &amp; Preferences:</strong> Stored exclusively in your device's private app storage. Uninstalling the app or signing out clears local session data.</li>
+    <li><strong>Certificate Pinning (TOFU):</strong> When you opt in to trust a self-signed or expired server certificate, its SHA-256 fingerprint is pinned locally to detect unexpected certificate changes.</li>
+  </ul>
+
+  <h2>4. Permissions</h2>
+  <ul>
+    <li><strong>Internet / Network State:</strong> Required to connect to your mail server.</li>
+    <li><strong>Notifications (optional):</strong> Used only when you enable periodic background inbox checks.</li>
+  </ul>
+
+  <h2>5. Contact</h2>
+  <p>For privacy questions or security reports, please open an issue on the public repository: <a href="https://github.com/cheletomaleche/legacy-mailbox/issues">github.com/cheletomaleche/legacy-mailbox</a>.</p>
+
+  <hr />
+
+  <h1>隱私權政策 — Legacy MailBox</h1>
+  <p class="meta">生效日期：2026 年 12 月 25 日 · 套件識別碼：<code>app.legacymailbox.mail</code></p>
+
+  <div class="card">
+    <strong>摘要說明：</strong> Legacy MailBox 為 100% 裝置端直連的開源電子郵件應用程式。所有收發信連線皆由您的 Android 裝置直接連往您設定的郵件伺服器，無任何雲端中轉伺服器、不蒐集個人資料、無廣告、無追蹤。
+  </div>
+
+  <h2>1. 不蒐集任何個人資料</h2>
+  <p>本應用程式不會向開發者或任何第三方傳送、蒐集、出售或分享您的帳號密碼、郵件內容、附件、聯絡人或使用分析資料。</p>
+
+  <h2>2. 本機加密儲存</h2>
+  <ul>
+    <li>登入憑證僅於您勾選「記住登入」時，透過 Android Keystore AES-256-GCM 加密儲存於您的裝置本機。</li>
+    <li>郵件快取、草稿與設定檔僅存在裝置私有空間，登出或移除 App 即會清除。</li>
+    <li>自簽或過期憑證採用首次信任（TOFU）SHA-256 指紋鎖定機制，保護連線不被中途竄改。</li>
+  </ul>
+</body>
+</html>

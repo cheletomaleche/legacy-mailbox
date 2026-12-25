@@ -1,0 +1,156 @@
+name: Build Legacy MailBox Android APK & AAB
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install dependencies, type-check & sync web assets
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+          npx cap sync android
+
+      - name: Decode release keystore from GitHub Secrets
+        id: keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/legacy-mailbox-release.p12"
+            echo "path=$RUNNER_TEMP/legacy-mailbox-release.p12" >> "$GITHUB_OUTPUT"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run native unit tests & build APK + Play Store AAB
+        id: build
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x android/gradlew
+          VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+
+          cd android
+          ./gradlew testDebugUnitTest --stacktrace
+
+          if [ "${{ steps.keystore.outputs.signed }}" = "true" ]; then
+            ./gradlew assembleRelease bundleRelease \
+              -PappVersionCode="${VERSION_CODE}" \
+              -PappVersionName="${VERSION_NAME}" \
+              --stacktrace
+            cp app/build/outputs/apk/release/app-release.apk ../Legacy-MailBox.apk
+            cp app/build/outputs/bundle/release/app-release.aab ../Legacy-MailBox.aab
+          else
+            ./gradlew assembleDebug \
+              -PappVersionCode="${VERSION_CODE}" \
+              -PappVersionName="${VERSION_NAME}" \
+              --stacktrace
+            cp app/build/outputs/apk/debug/app-debug.apk ../Legacy-MailBox.apk
+          fi
+
+      - name: Verify APK signature & package ID
+        id: verify
+        if: steps.keystore.outputs.signed == 'true'
+        run: |
+          BUILD_TOOLS_DIR="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          "$BUILD_TOOLS_DIR/aapt2" dump badging Legacy-MailBox.apk | head -n 5
+          CERT_OUT="$("$BUILD_TOOLS_DIR/apksigner" verify --print-certs Legacy-MailBox.apk)"
+          echo "$CERT_OUT"
+          SHA256="$(echo "$CERT_OUT" | grep -m1 'SHA-256 digest:' | awk '{print $NF}')"
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/legacy-mailbox-release.p12"
+
+      - name: Upload APK & AAB build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Legacy-MailBox-Release
+          path: |
+            Legacy-MailBox.apk
+            Legacy-MailBox.aab
+          retention-days: 30
+
+      - name: Publish versioned & rolling GitHub Releases
+        if: github.ref == 'refs/heads/main' && steps.keystore.outputs.signed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="${{ steps.build.outputs.version_name }}"
+          CODE="${{ steps.build.outputs.version_code }}"
+          SHA="${{ steps.verify.outputs.sha256 }}"
+          VER_TAG="v${VER}"
+          VERSIONED_APK="Legacy-MailBox-${VER_TAG}.apk"
+          VERSIONED_AAB="Legacy-MailBox-${VER_TAG}.aab"
+          cp Legacy-MailBox.apk "$VERSIONED_APK"
+          cp Legacy-MailBox.aab "$VERSIONED_AAB"
+
+          COMMIT_TITLE="$(git log -1 --pretty=%s)"
+          NOTES="$(cat <<EOF
+          Legacy MailBox signed Android release (APK for direct sideload + AAB for Google Play Console).
+
+          - **Summary**: ${COMMIT_TITLE}
+          - **Version**: \`${VER}\` (\`versionCode ${CODE}\`)
+          - **Package ID**: \`app.legacymailbox.mail\`
+          - **Signing Certificate SHA-256**: \`${SHA}\`
+          - **Commit**: \`${GITHUB_SHA::7}\`
+          EOF
+          )"
+
+          if gh release view "$VER_TAG" >/dev/null 2>&1; then
+            gh release upload "$VER_TAG" "$VERSIONED_APK" "$VERSIONED_AAB" Legacy-MailBox.apk --clobber
+            gh release edit "$VER_TAG" --latest=true --title "Legacy MailBox ${VER_TAG}" --notes "$NOTES"
+          else
+            gh release create "$VER_TAG" "$VERSIONED_APK" "$VERSIONED_AAB" Legacy-MailBox.apk \
+              --target "$GITHUB_SHA" \
+              --latest=true \
+              --title "Legacy MailBox ${VER_TAG}" \
+              --notes "$NOTES"
+          fi
+
+          ROLLING_TAG="latest-apk"
+          if gh release view "$ROLLING_TAG" >/dev/null 2>&1; then
+            gh release upload "$ROLLING_TAG" Legacy-MailBox.apk Legacy-MailBox.aab --clobber
+            gh release edit "$ROLLING_TAG" --latest=false --title "Legacy MailBox (Latest Build)" --notes "$NOTES"
+          else
+            gh release create "$ROLLING_TAG" Legacy-MailBox.apk Legacy-MailBox.aab \
+              --latest=false \
+              --title "Legacy MailBox (Latest Build)" --notes "$NOTES"
+          fi
