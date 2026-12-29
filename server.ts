@@ -52,7 +52,7 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): voi
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '18mb' }));
+  app.use(express.json({ limit: '38mb' }));
 
   // ==================== Health Check ====================
 

@@ -50,7 +50,7 @@ interface ComposeDrawerProps {
   onOpenSettings: () => void;
 }
 
-const MAX_ATTACHMENT_BYTES = 12 * 1024 * 1024; // 12MB total
+const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024; // 25MB total
 
 function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -521,7 +521,7 @@ export function ComposeDrawer({
                 <div className="text-xs text-[#64748B] flex items-center justify-between">
                   <span>{t.attachedCountLabel(attachments.length)}</span>
                   <span className="tabular-nums">
-                    {formatFileSize(totalAttachmentBytes)} / 12 MB
+                    {formatFileSize(totalAttachmentBytes)} / 25 MB
                   </span>
                 </div>
                 <div className="space-y-1.5">

@@ -641,7 +641,7 @@ function parseRecipientList(raw: string | undefined): string[] {
 }
 
 const EMAIL_SIMPLE_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MAX_TOTAL_ATTACHMENT_BYTES = 12 * 1024 * 1024; // 12MB
+const MAX_TOTAL_ATTACHMENT_BYTES = 25 * 1024 * 1024; // 25MB
 
 export async function sendMail(
   creds: MailLoginPayload,
@@ -681,7 +681,7 @@ export async function sendMail(
       const buf = Buffer.from(att.base64Content, 'base64');
       totalBytes += buf.length;
       if (totalBytes > MAX_TOTAL_ATTACHMENT_BYTES) {
-        throw new Error('附件總大小不可超過 12 MB');
+        throw new Error('附件總大小不可超過 25 MB');
       }
       attachments.push({
         filename: sanitizeDownloadFilename(att.filename),

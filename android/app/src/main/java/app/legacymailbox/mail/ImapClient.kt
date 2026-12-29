@@ -966,7 +966,7 @@ class ImapClient(
     companion object {
         private const val LIT_PREFIX = "\u0000LIT"
         private const val LIT_SUFFIX = "\u0000"
-        private const val MAX_LITERAL_BYTES = 25 * 1024 * 1024
+        private const val MAX_LITERAL_BYTES = 40 * 1024 * 1024
 
         private val TRAILING_LITERAL_REGEX = Regex("\\{(\\d+)\\+?\\}$")
         private val CAPABILITY_BRACKET_REGEX = Regex("\\[CAPABILITY\\s+([^\\]]+)\\]", RegexOption.IGNORE_CASE)

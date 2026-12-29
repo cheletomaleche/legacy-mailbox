@@ -271,6 +271,12 @@ class SmtpClient(
 
         val out = output ?: throw IllegalStateException("SMTP 連線尚未建立")
         val stuffed = dotStuffToCrlf(rawMimeBytes)
+        if (stuffed.size > 2 * 1024 * 1024) {
+            try {
+                socket?.soTimeout = maxOf(commandTimeoutMs, 120_000)
+            } catch (_: Exception) {
+            }
+        }
         dataPhaseStarted = true
         out.write(stuffed)
         if (!endsWithCrlf(stuffed)) {
@@ -309,7 +315,7 @@ class SmtpClient(
     }
 
     companion object {
-        private const val MAX_TOTAL_ATTACHMENT_BYTES = 12 * 1024 * 1024
+        private const val MAX_TOTAL_ATTACHMENT_BYTES = 25 * 1024 * 1024
 
         private fun endsWithCrlf(data: ByteArray): Boolean {
             return data.size >= 2 &&
@@ -397,7 +403,7 @@ class SmtpClient(
                     val bytes = Base64Codec.decode(att.base64Content)
                     totalBytes += bytes.size
                     if (totalBytes > MAX_TOTAL_ATTACHMENT_BYTES) {
-                        throw IllegalArgumentException("附件總大小不可超過 12 MB")
+                        throw IllegalArgumentException("附件總大小不可超過 25 MB")
                     }
                     val safeName = MailValidation.sanitizeDownloadFilename(att.filename)
                     val contentType = att.contentType.ifBlank { "application/octet-stream" }
