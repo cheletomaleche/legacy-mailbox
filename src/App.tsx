@@ -862,7 +862,15 @@ export default function App() {
                 addr.toLowerCase() !== replyTarget.toLowerCase()
             )
         : [];
-      const dedupCc = Array.from(new Set(ccRecipients));
+      const seenCc = new Set<string>();
+      const dedupCc: string[] = [];
+      for (const addr of ccRecipients) {
+        const lower = addr.toLowerCase();
+        if (!seenCc.has(lower)) {
+          seenCc.add(lower);
+          dedupCc.push(addr);
+        }
+      }
       const subject = /^re:/i.test(detail.subject) ? detail.subject : `Re: ${detail.subject}`;
       const quoteHeader = `\n\n${tr.quoteOriginalHeader}\n${tr.quoteFromLabel}${formatAddressFull(detail.from)}\n${tr.quoteTimeLabel}${formatFullDateTime(detail.dateIso)}\n${tr.quoteSubjectLabel}${detail.subject}\n\n`;
       const quotedBody = detail.textBody ? `${quoteHeader}${detail.textBody}` : quoteHeader;

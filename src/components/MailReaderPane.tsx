@@ -415,30 +415,36 @@ export const MailReaderPane = memo(function MailReaderPane({
             type="button"
             disabled={!detail}
             onClick={() => detail && onReply(detail, false)}
-            className="h-8 px-3 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F8F9FB] disabled:opacity-45 text-xs font-medium text-[#0F172A] transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            title={t.reply}
+            aria-label={t.reply}
+            className="h-8 px-2.5 sm:px-3 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F8F9FB] disabled:opacity-45 text-xs font-medium text-[#0F172A] transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
-            <Reply className="w-3.5 h-3.5 text-[#475569]" />
-            <span>{t.reply}</span>
+            <Reply className="w-3.5 h-3.5 text-[#475569] shrink-0" />
+            <span className="hidden sm:inline">{t.reply}</span>
           </button>
 
           <button
             type="button"
             disabled={!detail}
             onClick={() => detail && onReply(detail, true)}
-            className="hidden sm:flex h-8 px-3 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F8F9FB] disabled:opacity-45 text-xs font-medium text-[#0F172A] transition-colors items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            title={t.replyAll}
+            aria-label={t.replyAll}
+            className="flex h-8 px-2.5 sm:px-3 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F8F9FB] disabled:opacity-45 text-xs font-medium text-[#0F172A] transition-colors items-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
-            <ReplyAll className="w-3.5 h-3.5 text-[#475569]" />
-            <span>{t.replyAll}</span>
+            <ReplyAll className="w-3.5 h-3.5 text-[#475569] shrink-0" />
+            <span className="hidden sm:inline">{t.replyAll}</span>
           </button>
 
           <button
             type="button"
             disabled={!detail}
             onClick={() => detail && onForward(detail)}
-            className="h-8 px-3 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F8F9FB] disabled:opacity-45 text-xs font-medium text-[#0F172A] transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            title={t.forward}
+            aria-label={t.forward}
+            className="h-8 px-2.5 sm:px-3 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F8F9FB] disabled:opacity-45 text-xs font-medium text-[#0F172A] transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
-            <Forward className="w-3.5 h-3.5 text-[#475569]" />
-            <span>{t.forward}</span>
+            <Forward className="w-3.5 h-3.5 text-[#475569] shrink-0" />
+            <span className="hidden sm:inline">{t.forward}</span>
           </button>
         </div>
 
@@ -836,6 +842,34 @@ export const MailReaderPane = memo(function MailReaderPane({
                   })}
                 </div>
               )}
+
+              {/* Bottom Quick Reply / Reply All / Forward Bar (Gmail-style) */}
+              <div className="mt-8 pt-5 border-t border-[#E5E7EB] flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => onReply(detail, false)}
+                  className="flex-1 min-w-[96px] h-10 px-3.5 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F8F9FB] text-xs font-medium text-[#0F172A] transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <Reply className="w-3.5 h-3.5 text-[#475569] shrink-0" />
+                  <span>{t.reply}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onReply(detail, true)}
+                  className="flex-1 min-w-[116px] h-10 px-3.5 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F8F9FB] text-xs font-medium text-[#0F172A] transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <ReplyAll className="w-3.5 h-3.5 text-[#475569] shrink-0" />
+                  <span>{t.replyAll}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onForward(detail)}
+                  className="flex-1 min-w-[96px] h-10 px-3.5 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F8F9FB] text-xs font-medium text-[#0F172A] transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <Forward className="w-3.5 h-3.5 text-[#475569] shrink-0" />
+                  <span>{t.forward}</span>
+                </button>
+              </div>
             </div>
           )}
         </div>
