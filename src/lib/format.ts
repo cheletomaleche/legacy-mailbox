@@ -23,6 +23,114 @@ export function formatListDate(dateIso: string, yesterdayLabel = '昨天'): stri
   return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())}`;
 }
 
+export interface DateSectionGroup<T> {
+  key: string;
+  label: string;
+  isToday: boolean;
+  items: T[];
+}
+
+const WEEKDAYS_ZH = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS_ES = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS_ES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+function describeDateSection(
+  dateIso: string,
+  locale: 'zh-TW' | 'en' | 'es',
+  now: Date
+): { key: string; label: string; isToday: boolean } {
+  const date = new Date(dateIso);
+  if (Number.isNaN(date.getTime())) {
+    return {
+      key: 'unknown',
+      label: locale === 'en' ? 'Earlier' : locale === 'es' ? 'Anteriores' : '更早',
+      isToday: false,
+    };
+  }
+
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfItemDay = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const diffDays = Math.round((startOfToday - startOfItemDay) / (24 * 60 * 60 * 1000));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const mmdd = `${pad(date.getMonth() + 1)}/${pad(date.getDate())}`;
+  const ddmm = `${pad(date.getDate())}/${pad(date.getMonth() + 1)}`;
+
+  if (diffDays <= 0) {
+    const label =
+      locale === 'en'
+        ? `Today · ${mmdd}`
+        : locale === 'es'
+          ? `Hoy · ${ddmm}`
+          : `今天 · ${mmdd}`;
+    return { key: 'today', label, isToday: true };
+  }
+
+  if (diffDays === 1) {
+    const label =
+      locale === 'en'
+        ? `Yesterday · ${mmdd}`
+        : locale === 'es'
+          ? `Ayer · ${ddmm}`
+          : `昨天 · ${mmdd}`;
+    return { key: 'yesterday', label, isToday: false };
+  }
+
+  if (diffDays < 7) {
+    const wd = date.getDay();
+    const label =
+      locale === 'en'
+        ? `${WEEKDAYS_EN[wd]}, ${MONTHS_EN[date.getMonth()]} ${date.getDate()}`
+        : locale === 'es'
+          ? `${WEEKDAYS_ES[wd]}, ${date.getDate()} ${MONTHS_ES[date.getMonth()]}`
+          : `${mmdd}（${WEEKDAYS_ZH[wd]}）`;
+    return { key: `day-${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`, label, isToday: false };
+  }
+
+  if (date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()) {
+    const label =
+      locale === 'en'
+        ? 'Earlier this month'
+        : locale === 'es'
+          ? 'Este mes'
+          : '本月較早';
+    return { key: `month-${date.getFullYear()}-${date.getMonth()}-earlier`, label, isToday: false };
+  }
+
+  const label =
+    locale === 'en'
+      ? `${MONTHS_EN[date.getMonth()]} ${date.getFullYear()}`
+      : locale === 'es'
+        ? `${MONTHS_ES[date.getMonth()]} ${date.getFullYear()}`
+        : `${date.getFullYear()} 年 ${date.getMonth() + 1} 月`;
+  return { key: `month-${date.getFullYear()}-${date.getMonth()}`, label, isToday: false };
+}
+
+export function groupItemsByDateSection<T>(
+  items: T[],
+  getDateIso: (item: T) => string,
+  locale: 'zh-TW' | 'en' | 'es'
+): DateSectionGroup<T>[] {
+  if (items.length === 0) return [];
+  const now = new Date();
+  const groups: DateSectionGroup<T>[] = [];
+  const byKey = new Map<string, DateSectionGroup<T>>();
+
+  for (const item of items) {
+    const meta = describeDateSection(getDateIso(item), locale, now);
+    let group = byKey.get(meta.key);
+    if (!group) {
+      group = { key: meta.key, label: meta.label, isToday: meta.isToday, items: [] };
+      byKey.set(meta.key, group);
+      groups.push(group);
+    }
+    group.items.push(item);
+  }
+  return groups;
+}
+
 export function formatFullDateTime(dateIso: string): string {
   const date = new Date(dateIso);
   if (Number.isNaN(date.getTime())) return '';
