@@ -1553,6 +1553,20 @@ export default function App() {
     });
   }, []);
 
+  const handleToggleSelectGroup = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      const allSelected = ids.every((id) => next.has(id));
+      if (allSelected) {
+        for (const id of ids) next.delete(id);
+      } else {
+        for (const id of ids) next.add(id);
+      }
+      return next;
+    });
+  }, []);
+
   const handleClearSelection = useCallback(() => {
     setSelectedIds((prev) => (prev.size === 0 ? prev : new Set()));
     setIsSelectionMode(false);
@@ -1571,6 +1585,47 @@ export default function App() {
       return allSelected ? new Set() : new Set(ids);
     });
   }, [activeFolder, useImapServerSent, visibleDrafts, visibleSentMessages, visibleMessages]);
+
+  const handleBatchMarkRead = useCallback(
+    (seen: boolean) => {
+      if (activeFolder === 'drafts' || (activeFolder === 'sent' && !useImapServerSent)) {
+        return;
+      }
+      const ids = Array.from(selectedIds);
+      if (ids.length === 0) return;
+      const idSet = new Set(ids);
+      setIsSelectionMode(false);
+      setSelectedIds(new Set());
+      setReadUids((prev) =>
+        seen
+          ? Array.from(new Set([...prev, ...ids]))
+          : prev.filter((uid) => !idSet.has(uid))
+      );
+      showToast(
+        seen
+          ? tRef.current.toastBatchMarkedRead(ids.length)
+          : tRef.current.toastBatchMarkedUnread(ids.length)
+      );
+      if (token && isImapWritable && activeImapFolderName) {
+        void imapSetFlags(token, activeImapFolderName, ids, { seen }).catch(() => {
+          showToast(tRef.current.imapSyncFailedToast, 'error');
+        });
+      }
+    },
+    [
+      activeFolder,
+      useImapServerSent,
+      selectedIds,
+      token,
+      isImapWritable,
+      activeImapFolderName,
+      showToast,
+    ]
+  );
+
+  const handleToggleGroupBySubject = useCallback(() => {
+    updateAppPrefs({ groupBySubject: !appPrefs.groupBySubject });
+  }, [updateAppPrefs, appPrefs.groupBySubject]);
 
   const handleBatchDelete = useCallback(() => {
     const ids = Array.from(selectedIds);
@@ -1887,11 +1942,15 @@ export default function App() {
                 onRestoreAllTrash={handleRestoreAllTrash}
                 onEnterSelectionMode={handleEnterSelectionMode}
                 onToggleSelectItem={handleToggleSelectItem}
+                onToggleSelectGroup={handleToggleSelectGroup}
                 onToggleSelectAllVisible={handleToggleSelectAllVisible}
                 onClearSelection={handleClearSelection}
+                onBatchMarkRead={handleBatchMarkRead}
                 onBatchForward={handleBatchForward}
                 onBatchDelete={handleBatchDelete}
                 onBatchRestore={handleBatchRestore}
+                groupBySubject={appPrefs.groupBySubject}
+                onToggleGroupBySubject={handleToggleGroupBySubject}
                 onOpenSettings={handleOpenServerSettings}
               />
 

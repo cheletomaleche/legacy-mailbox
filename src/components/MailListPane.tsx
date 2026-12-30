@@ -5,11 +5,16 @@ import {
   Check,
   CheckSquare,
   ChevronDown,
+  ChevronRight,
   FileText,
   Forward,
   Inbox,
+  Layers,
   Loader2,
+  Mail,
+  MailOpen,
   Menu,
+  Minus,
   Paperclip,
   RefreshCw,
   RotateCcw,
@@ -21,7 +26,13 @@ import {
   X,
 } from 'lucide-react';
 import type { DraftMailRecord, MailSummary, SentMailRecord } from '../types/mail';
-import { formatAddressLabel, formatListDate, groupItemsByDateSection } from '../lib/format';
+import {
+  formatAddressLabel,
+  formatListDate,
+  groupItemsByDateSection,
+  groupMessagesBySubjectThread,
+  type MailThreadGroup,
+} from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import type { MailFolder } from './MailSidebar';
 
@@ -62,6 +73,8 @@ interface MailListPaneProps {
   errorMessage: string | null;
   lastSyncedLabel: string | null;
   hasSelection: boolean;
+  groupBySubject: boolean;
+  onToggleGroupBySubject: () => void;
   onOpenMobileMenu: () => void;
   onSearchChange: (q: string) => void;
   onFilterChange: (f: InboxFilter) => void;
@@ -79,8 +92,10 @@ interface MailListPaneProps {
   onRestoreAllTrash: () => void;
   onEnterSelectionMode: () => void;
   onToggleSelectItem: (id: string) => void;
+  onToggleSelectGroup: (ids: string[]) => void;
   onToggleSelectAllVisible: () => void;
   onClearSelection: () => void;
+  onBatchMarkRead: (seen: boolean) => void;
   onBatchForward: () => void;
   onBatchDelete: () => void;
   onBatchRestore: () => void;
@@ -115,6 +130,8 @@ export const MailListPane = memo(function MailListPane({
   errorMessage,
   lastSyncedLabel,
   hasSelection,
+  groupBySubject,
+  onToggleGroupBySubject,
   onOpenMobileMenu,
   onSearchChange,
   onFilterChange,
@@ -132,8 +149,10 @@ export const MailListPane = memo(function MailListPane({
   onRestoreAllTrash,
   onEnterSelectionMode,
   onToggleSelectItem,
+  onToggleSelectGroup,
   onToggleSelectAllVisible,
   onClearSelection,
+  onBatchMarkRead,
   onBatchForward,
   onBatchDelete,
   onBatchRestore,
@@ -144,6 +163,19 @@ export const MailListPane = memo(function MailListPane({
   const isSelectingRef = useRef(isSelecting);
   isSelectingRef.current = isSelecting;
 
+  const [expandedThreads, setExpandedThreads] = useState<Set<string>>(() => new Set());
+  const toggleThreadExpanded = useCallback((threadKey: string) => {
+    setExpandedThreads((prev) => {
+      const next = new Set(prev);
+      if (next.has(threadKey)) {
+        next.delete(threadKey);
+      } else {
+        next.add(threadKey);
+      }
+      return next;
+    });
+  }, []);
+
   const draftGroups = useMemo(
     () => groupItemsByDateSection(drafts, (d) => d.updatedAt, locale),
     [drafts, locale]
@@ -152,9 +184,24 @@ export const MailListPane = memo(function MailListPane({
     () => groupItemsByDateSection(sentMessages, (s) => s.dateIso, locale),
     [sentMessages, locale]
   );
-  const messageGroups = useMemo(
-    () => groupItemsByDateSection(messages, (m) => m.dateIso, locale),
-    [messages, locale]
+  const threadList = useMemo<MailThreadGroup[]>(() => {
+    if (groupBySubject) {
+      return groupMessagesBySubjectThread(messages, readSet, starredSet, t.unknownSender);
+    }
+    return messages.map((msg) => ({
+      threadKey: `uid:${msg.uid}`,
+      latest: msg,
+      messages: [msg],
+      participants: [formatAddressLabel(msg.from, t.unknownSender)],
+      unreadCount: readSet.has(msg.uid) ? 0 : 1,
+      hasAttachments: Boolean(msg.hasAttachments),
+      hasStarred: starredSet.has(msg.uid),
+    }));
+  }, [groupBySubject, messages, readSet, starredSet, t.unknownSender]);
+
+  const messageDateGroups = useMemo(
+    () => groupItemsByDateSection(threadList, (g) => g.latest.dateIso, locale),
+    [threadList, locale]
   );
 
   const renderDateSectionHeader = (label: string, count: number, isToday: boolean) => (
@@ -213,7 +260,7 @@ export const MailListPane = memo(function MailListPane({
   useEffect(() => () => cancelLongPress(), [cancelLongPress]);
 
   const triggerLongPress = useCallback(
-    (itemId: string) => {
+    (itemId: string, groupIds?: string[]) => {
       cancelLongPressTimer();
       const now = Date.now();
       const prev = longPressFiredRef.current;
@@ -227,12 +274,16 @@ export const MailListPane = memo(function MailListPane({
       } catch {
         // Ignore unsupported vibrate
       }
-      onToggleSelectItem(itemId);
+      if (groupIds && groupIds.length > 1) {
+        onToggleSelectGroup(groupIds);
+      } else {
+        onToggleSelectItem(itemId);
+      }
     },
-    [cancelLongPressTimer, onToggleSelectItem]
+    [cancelLongPressTimer, onToggleSelectGroup, onToggleSelectItem]
   );
 
-  const makeRowLongPressProps = (itemId: string) => ({
+  const makeRowLongPressProps = (itemId: string, groupIds?: string[]) => ({
     onPointerDown: (e: React.PointerEvent) => {
       if (!e.isPrimary) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -249,7 +300,7 @@ export const MailListPane = memo(function MailListPane({
       setPressingId(itemId);
       longPressTimerRef.current = window.setTimeout(() => {
         longPressTimerRef.current = null;
-        triggerLongPress(itemId);
+        triggerLongPress(itemId, groupIds);
       }, LONG_PRESS_MS);
     },
     onPointerMove: (e: React.PointerEvent) => {
@@ -287,11 +338,11 @@ export const MailListPane = memo(function MailListPane({
       if (fired && fired.itemId === itemId && Date.now() - fired.at < 1500) {
         return;
       }
-      triggerLongPress(itemId);
+      triggerLongPress(itemId, groupIds);
     },
   });
 
-  const handleRowActivate = (itemId: string, openAction: () => void) => {
+  const handleRowActivate = (itemId: string, openAction: () => void, groupIds?: string[]) => {
     const suppressed = suppressClickRef.current;
     if (suppressed && suppressed.itemId === itemId && Date.now() < suppressed.until) {
       suppressClickRef.current = null;
@@ -299,7 +350,11 @@ export const MailListPane = memo(function MailListPane({
     }
     suppressClickRef.current = null;
     if (isSelecting) {
-      onToggleSelectItem(itemId);
+      if (groupIds && groupIds.length > 1) {
+        onToggleSelectGroup(groupIds);
+      } else {
+        onToggleSelectItem(itemId);
+      }
       return;
     }
     openAction();
@@ -511,17 +566,21 @@ export const MailListPane = memo(function MailListPane({
   const allVisibleSelected = listCount > 0 && selectedIds.size >= listCount;
   const nextBatchSize = Math.min(50, Math.max(1, remainingServerCount || 50));
 
-  const renderSelectBadge = (checked: boolean) =>
+  const renderSelectBadge = (checked: boolean, partial = false) =>
     isSelecting ? (
       <span
         aria-hidden="true"
         className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
-          checked
+          checked || partial
             ? 'bg-[#2563EB] border-[#2563EB] text-white'
             : 'border-[#CBD5E1] bg-white text-transparent'
         }`}
       >
-        <Check className="w-3 h-3 stroke-[3]" />
+        {partial && !checked ? (
+          <Minus className="w-3 h-3 stroke-[3]" />
+        ) : (
+          <Check className="w-3 h-3 stroke-[3]" />
+        )}
       </span>
     ) : null;
 
@@ -564,6 +623,31 @@ export const MailListPane = memo(function MailListPane({
               )}
               <span>{allVisibleSelected ? t.deselectAll : t.selectAll}</span>
             </button>
+
+            {!isDraftsFolder && !isSentFolder && (
+              <>
+                <button
+                  type="button"
+                  disabled={selectedIds.size === 0}
+                  onClick={() => onBatchMarkRead(true)}
+                  title={t.markRead}
+                  className="h-8 px-2 rounded-lg border border-[#BFDBFE] bg-white hover:bg-[#F8F9FB] disabled:opacity-45 text-xs font-medium text-[#0F172A] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <MailOpen className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+                  <span>{t.batchMarkRead}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedIds.size === 0}
+                  onClick={() => onBatchMarkRead(false)}
+                  title={t.markUnread}
+                  className="h-8 px-2 rounded-lg border border-[#BFDBFE] bg-white hover:bg-[#F8F9FB] disabled:opacity-45 text-xs font-medium text-[#0F172A] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+                  <span>{t.batchMarkUnread}</span>
+                </button>
+              </>
+            )}
 
             <button
               type="button"
@@ -687,8 +771,8 @@ export const MailListPane = memo(function MailListPane({
         </div>
 
         {!isSentFolder && !isDraftsFolder && !isTrashFolder && (
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1 p-0.5 bg-[#E2E8F0]/60 rounded-lg">
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1 p-0.5 bg-[#E2E8F0]/60 rounded-lg overflow-x-auto no-scrollbar">
               {(
                 [
                   { id: 'all', label: t.filterAll },
@@ -700,7 +784,7 @@ export const MailListPane = memo(function MailListPane({
                   key={tab.id}
                   type="button"
                   onClick={() => onFilterChange(tab.id)}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`px-2 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                     filter === tab.id
                       ? 'bg-white text-[#0F172A] shadow-xs'
                       : 'text-[#475569] hover:text-[#0F172A]'
@@ -711,11 +795,27 @@ export const MailListPane = memo(function MailListPane({
               ))}
             </div>
 
-            {lastSyncedLabel && (
-              <span className="text-[11px] tabular-nums text-[#64748B] truncate">
-                {lastSyncedLabel}
-              </span>
-            )}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={onToggleGroupBySubject}
+                title={t.threadGroupTitle}
+                aria-pressed={groupBySubject}
+                className={`h-7 px-2 rounded-lg border text-xs font-medium flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+                  groupBySubject
+                    ? 'bg-[#EFF4FF] border-[#93C5FD] text-[#1D4ED8] dark:bg-[#1E3A8A]/50 dark:border-[#3B82F6] dark:text-[#93C5FD]'
+                    : 'bg-white border-[#E5E7EB] text-[#64748B] hover:text-[#0F172A]'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.threadGroupToggle}</span>
+              </button>
+              {lastSyncedLabel && (
+                <span className="hidden sm:inline text-[11px] tabular-nums text-[#64748B] truncate max-w-[72px]">
+                  {lastSyncedLabel}
+                </span>
+              )}
+            </div>
           </div>
         )}
 
@@ -1133,148 +1233,404 @@ export const MailListPane = memo(function MailListPane({
                     );
                   })}
 
-              {messageGroups.map((group) => (
-                <section key={group.key}>
-                  {renderDateSectionHeader(group.label, group.items.length, group.isToday)}
-                  <div className="divide-y divide-[#E5E7EB]/80">
-                    {group.items.map((msg) => {
-                      const active = selectedUid === msg.uid;
-                      const checked = selectedIds.has(msg.uid);
-                      const pressing = pressingId === msg.uid;
-                      const isRead = readSet.has(msg.uid);
-                      const isStarred = starredSet.has(msg.uid);
-                      return (
-                        <div
-                          key={msg.uid}
-                          role="button"
-                          tabIndex={0}
-                          {...makeRowLongPressProps(msg.uid)}
-                          onClick={() => handleRowActivate(msg.uid, () => onSelectMessage(msg))}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              handleRowActivate(msg.uid, () => onSelectMessage(msg));
-                            }
-                          }}
-                          className={`mail-row-opt no-touch-callout group px-4 py-3.5 cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563EB] flex items-start gap-3 ${
-                            checked || active
-                              ? 'bg-[#EFF4FF]'
-                              : pressing
-                                ? 'bg-[#EFF4FF]/70'
-                                : 'hover:bg-[#F8F9FB]'
-                          }`}
-                        >
-                          {renderSelectBadge(checked)}
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between gap-2 mb-1">
-                              <div className="flex items-center gap-2 min-w-0">
-                                {!isRead && !isTrashFolder && (
-                                  <span
-                                    className="w-2 h-2 rounded-full bg-[#2563EB] dark:bg-[#60A5FA] shrink-0"
-                                    aria-label={t.unreadAria}
-                                  />
-                                )}
-                                <span
-                                  style={{ fontSize: 'var(--fs-list-sender)' }}
-                                  className={`truncate ${
+              {messageDateGroups.map((group) => {
+                const sectionMessageCount = group.items.reduce(
+                  (acc, thread) => acc + thread.messages.length,
+                  0
+                );
+                return (
+                  <section key={group.key}>
+                    {renderDateSectionHeader(group.label, sectionMessageCount, group.isToday)}
+                    <div className="divide-y divide-[#E5E7EB]/80">
+                      {group.items.map((thread) => {
+                        if (thread.messages.length === 1) {
+                          const msg = thread.latest;
+                          const active = selectedUid === msg.uid;
+                          const checked = selectedIds.has(msg.uid);
+                          const pressing = pressingId === msg.uid;
+                          const isRead = readSet.has(msg.uid);
+                          const isStarred = starredSet.has(msg.uid);
+                          return (
+                            <div
+                              key={msg.uid}
+                              role="button"
+                              tabIndex={0}
+                              {...makeRowLongPressProps(msg.uid)}
+                              onClick={() => handleRowActivate(msg.uid, () => onSelectMessage(msg))}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  handleRowActivate(msg.uid, () => onSelectMessage(msg));
+                                }
+                              }}
+                              className={`mail-row-opt no-touch-callout group px-4 py-3.5 cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563EB] flex items-start gap-3 ${
+                                checked || active
+                                  ? 'bg-[#EFF4FF]'
+                                  : pressing
+                                    ? 'bg-[#EFF4FF]/70'
+                                    : 'hover:bg-[#F8F9FB]'
+                              }`}
+                            >
+                              {renderSelectBadge(checked)}
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center justify-between gap-2 mb-1">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    {!isRead && !isTrashFolder && (
+                                      <span
+                                        className="w-2 h-2 rounded-full bg-[#2563EB] dark:bg-[#60A5FA] shrink-0"
+                                        aria-label={t.unreadAria}
+                                      />
+                                    )}
+                                    <span
+                                      style={{ fontSize: 'var(--fs-list-sender)' }}
+                                      className={`truncate ${
+                                        !isRead && !isTrashFolder
+                                          ? 'font-semibold text-[#0F172A]'
+                                          : 'font-medium text-[#334155]'
+                                      }`}
+                                    >
+                                      {formatAddressLabel(msg.from, t.unknownSender)}
+                                    </span>
+                                  </div>
+
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    {msg.hasAttachments && (
+                                      <Paperclip
+                                        className="w-3.5 h-3.5 text-[#64748B]"
+                                        aria-label={t.hasAttachmentAria}
+                                      />
+                                    )}
+                                    <span
+                                      className={`text-xs tabular-nums ${
+                                        !isRead && !isTrashFolder
+                                          ? 'text-[#2563EB] dark:text-[#60A5FA] font-medium'
+                                          : 'text-[#64748B]'
+                                      }`}
+                                    >
+                                      {formatListDate(msg.dateIso, t.yesterday)}
+                                    </span>
+                                    {!isSelecting && (
+                                      isTrashFolder ? (
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            onRestoreMessageLocal(msg.uid);
+                                          }}
+                                          title={t.restoreToInbox}
+                                          aria-label={t.restoreToInbox}
+                                          className="p-0.5 rounded text-[#64748B] hover:text-[#2563EB] transition-colors cursor-pointer"
+                                        >
+                                          <RotateCcw className="w-3.5 h-3.5" />
+                                        </button>
+                                      ) : (
+                                        <>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              onToggleStar(msg.uid);
+                                            }}
+                                            aria-label={isStarred ? t.unstar : t.star}
+                                            className={`p-0.5 rounded transition-colors cursor-pointer ${
+                                              isStarred
+                                                ? 'text-[#D97706]'
+                                                : 'text-[#CBD5E1] opacity-0 group-hover:opacity-100 hover:text-[#64748B]'
+                                            }`}
+                                          >
+                                            <Star className={`w-3.5 h-3.5 ${isStarred ? 'fill-current' : ''}`} />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              onDeleteMessageLocal(msg.uid);
+                                            }}
+                                            title={t.deleteLocalTitle}
+                                            aria-label={t.deleteLocalAria}
+                                            className="p-0.5 rounded text-[#CBD5E1] opacity-0 group-hover:opacity-100 hover:text-[#DC2626] transition-colors cursor-pointer"
+                                          >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                          </button>
+                                        </>
+                                      )
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div
+                                  style={{ fontSize: 'var(--fs-list-subject)' }}
+                                  className={`truncate mb-0.5 ${
                                     !isRead && !isTrashFolder
                                       ? 'font-semibold text-[#0F172A]'
-                                      : 'font-medium text-[#334155]'
+                                      : 'font-normal text-[#1E293B]'
                                   }`}
                                 >
-                                  {formatAddressLabel(msg.from, t.unknownSender)}
-                                </span>
-                              </div>
+                                  {msg.subject}
+                                </div>
 
-                              <div className="flex items-center gap-1 shrink-0">
-                                {msg.hasAttachments && (
-                                  <Paperclip
-                                    className="w-3.5 h-3.5 text-[#64748B]"
-                                    aria-label={t.hasAttachmentAria}
-                                  />
-                                )}
-                                <span
-                                  className={`text-xs tabular-nums ${
-                                    !isRead && !isTrashFolder
-                                      ? 'text-[#2563EB] dark:text-[#60A5FA] font-medium'
-                                      : 'text-[#64748B]'
-                                  }`}
+                                <div
+                                  style={{ fontSize: 'var(--fs-list-snippet)' }}
+                                  className="text-[#64748B] truncate leading-relaxed"
                                 >
-                                  {formatListDate(msg.dateIso, t.yesterday)}
-                                </span>
-                                {!isSelecting && (
-                                  isTrashFolder ? (
+                                  {msg.snippet}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        }
+
+                        // Multi-message subject conversation thread
+                        const threadUids = thread.messages.map((m) => m.uid);
+                        const allChecked = threadUids.every((uid) => selectedIds.has(uid));
+                        const someChecked = !allChecked && threadUids.some((uid) => selectedIds.has(uid));
+                        const isExpanded = expandedThreads.has(thread.threadKey);
+                        const hasUnread = thread.unreadCount > 0 && !isTrashFolder;
+                        const containsActive = thread.messages.some((m) => m.uid === selectedUid);
+                        const pressing = pressingId === thread.threadKey;
+                        const participantsLabel =
+                          thread.participants.length <= 2
+                            ? thread.participants.join(', ')
+                            : `${thread.participants.slice(0, 2).join(', ')} +${thread.participants.length - 2}`;
+
+                        return (
+                          <div key={thread.threadKey}>
+                            <div
+                              role="button"
+                              tabIndex={0}
+                              {...makeRowLongPressProps(thread.threadKey, threadUids)}
+                              onClick={() =>
+                                handleRowActivate(
+                                  thread.threadKey,
+                                  () => toggleThreadExpanded(thread.threadKey),
+                                  threadUids
+                                )
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  handleRowActivate(
+                                    thread.threadKey,
+                                    () => toggleThreadExpanded(thread.threadKey),
+                                    threadUids
+                                  );
+                                }
+                              }}
+                              className={`mail-row-opt no-touch-callout group px-4 py-3.5 cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563EB] flex items-start gap-3 ${
+                                allChecked || someChecked || containsActive
+                                  ? 'bg-[#EFF4FF]'
+                                  : pressing
+                                    ? 'bg-[#EFF4FF]/70'
+                                    : 'hover:bg-[#F8F9FB]'
+                              }`}
+                            >
+                              {renderSelectBadge(allChecked, someChecked)}
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center justify-between gap-2 mb-1">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    {hasUnread && (
+                                      <span
+                                        className="w-2 h-2 rounded-full bg-[#2563EB] dark:bg-[#60A5FA] shrink-0"
+                                        aria-label={t.unreadAria}
+                                      />
+                                    )}
+                                    <span
+                                      style={{ fontSize: 'var(--fs-list-sender)' }}
+                                      className={`truncate ${
+                                        hasUnread
+                                          ? 'font-semibold text-[#0F172A]'
+                                          : 'font-medium text-[#334155]'
+                                      }`}
+                                    >
+                                      {participantsLabel}
+                                    </span>
+                                    <span
+                                      title={t.threadCountLabel(thread.messages.length)}
+                                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 ${
+                                        hasUnread
+                                          ? 'bg-[#2563EB] text-white'
+                                          : 'bg-[#E2E8F0] text-[#334155] dark:bg-[#334155] dark:text-[#E2E8F0]'
+                                      }`}
+                                    >
+                                      {thread.messages.length}
+                                    </span>
+                                  </div>
+
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    {thread.hasAttachments && (
+                                      <Paperclip
+                                        className="w-3.5 h-3.5 text-[#64748B]"
+                                        aria-label={t.hasAttachmentAria}
+                                      />
+                                    )}
+                                    <span
+                                      className={`text-xs tabular-nums ${
+                                        hasUnread
+                                          ? 'text-[#2563EB] dark:text-[#60A5FA] font-medium'
+                                          : 'text-[#64748B]'
+                                      }`}
+                                    >
+                                      {formatListDate(thread.latest.dateIso, t.yesterday)}
+                                    </span>
                                     <button
                                       type="button"
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        onRestoreMessageLocal(msg.uid);
+                                        toggleThreadExpanded(thread.threadKey);
                                       }}
-                                      title={t.restoreToInbox}
-                                      aria-label={t.restoreToInbox}
-                                      className="p-0.5 rounded text-[#64748B] hover:text-[#2563EB] transition-colors cursor-pointer"
+                                      aria-label={isExpanded ? t.threadCollapseAria : t.threadExpandAria}
+                                      title={isExpanded ? t.threadCollapseAria : t.threadExpandAria}
+                                      className="p-0.5 rounded text-[#64748B] hover:text-[#0F172A] hover:bg-[#E2E8F0]/60 transition-colors cursor-pointer"
                                     >
-                                      <RotateCcw className="w-3.5 h-3.5" />
+                                      {isExpanded ? (
+                                        <ChevronDown className="w-4 h-4" />
+                                      ) : (
+                                        <ChevronRight className="w-4 h-4" />
+                                      )}
                                     </button>
-                                  ) : (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          onToggleStar(msg.uid);
-                                        }}
-                                        aria-label={isStarred ? t.unstar : t.star}
-                                        className={`p-0.5 rounded transition-colors cursor-pointer ${
-                                          isStarred
-                                            ? 'text-[#D97706]'
-                                            : 'text-[#CBD5E1] opacity-0 group-hover:opacity-100 hover:text-[#64748B]'
-                                        }`}
-                                      >
-                                        <Star className={`w-3.5 h-3.5 ${isStarred ? 'fill-current' : ''}`} />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          onDeleteMessageLocal(msg.uid);
-                                        }}
-                                        title={t.deleteLocalTitle}
-                                        aria-label={t.deleteLocalAria}
-                                        className="p-0.5 rounded text-[#CBD5E1] opacity-0 group-hover:opacity-100 hover:text-[#DC2626] transition-colors cursor-pointer"
-                                      >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                      </button>
-                                    </>
-                                  )
-                                )}
+                                  </div>
+                                </div>
+
+                                <div
+                                  style={{ fontSize: 'var(--fs-list-subject)' }}
+                                  className={`truncate mb-0.5 ${
+                                    hasUnread
+                                      ? 'font-semibold text-[#0F172A]'
+                                      : 'font-normal text-[#1E293B]'
+                                  }`}
+                                >
+                                  {thread.latest.subject}
+                                </div>
+
+                                <div
+                                  style={{ fontSize: 'var(--fs-list-snippet)' }}
+                                  className="text-[#64748B] truncate leading-relaxed"
+                                >
+                                  {thread.latest.snippet}
+                                </div>
                               </div>
                             </div>
 
-                            <div
-                              style={{ fontSize: 'var(--fs-list-subject)' }}
-                              className={`truncate mb-0.5 ${
-                                !isRead && !isTrashFolder
-                                  ? 'font-semibold text-[#0F172A]'
-                                  : 'font-normal text-[#1E293B]'
-                              }`}
-                            >
-                              {msg.subject}
-                            </div>
+                            {isExpanded && (
+                              <div className="bg-[#F8F9FB]/80 dark:bg-[#0F172A]/40 border-t border-[#E5E7EB]/70 divide-y divide-[#E5E7EB]/60">
+                                {thread.messages.map((reply) => {
+                                  const replyActive = selectedUid === reply.uid;
+                                  const replyChecked = selectedIds.has(reply.uid);
+                                  const replyPressing = pressingId === reply.uid;
+                                  const replyRead = readSet.has(reply.uid);
+                                  const replyStarred = starredSet.has(reply.uid);
+                                  return (
+                                    <div
+                                      key={reply.uid}
+                                      role="button"
+                                      tabIndex={0}
+                                      {...makeRowLongPressProps(reply.uid)}
+                                      onClick={() =>
+                                        handleRowActivate(reply.uid, () => onSelectMessage(reply))
+                                      }
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                          e.preventDefault();
+                                          handleRowActivate(reply.uid, () => onSelectMessage(reply));
+                                        }
+                                      }}
+                                      className={`mail-row-opt no-touch-callout group pl-7 pr-4 py-2.5 border-l-2 border-[#93C5FD] dark:border-[#3B82F6] cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563EB] flex items-start gap-2.5 ${
+                                        replyChecked || replyActive
+                                          ? 'bg-[#EFF4FF]'
+                                          : replyPressing
+                                            ? 'bg-[#EFF4FF]/70'
+                                            : 'hover:bg-white/80 dark:hover:bg-[#1E293B]/50'
+                                      }`}
+                                    >
+                                      {renderSelectBadge(replyChecked)}
+                                      <div className="flex-1 min-w-0">
+                                        <div className="flex items-center justify-between gap-2 mb-0.5">
+                                          <div className="flex items-center gap-1.5 min-w-0">
+                                            {!replyRead && !isTrashFolder && (
+                                              <span
+                                                className="w-1.5 h-1.5 rounded-full bg-[#2563EB] dark:bg-[#60A5FA] shrink-0"
+                                                aria-label={t.unreadAria}
+                                              />
+                                            )}
+                                            <span
+                                              className={`text-xs truncate ${
+                                                !replyRead && !isTrashFolder
+                                                  ? 'font-semibold text-[#0F172A]'
+                                                  : 'font-medium text-[#334155]'
+                                              }`}
+                                            >
+                                              {formatAddressLabel(reply.from, t.unknownSender)}
+                                            </span>
+                                          </div>
 
-                            <div
-                              style={{ fontSize: 'var(--fs-list-snippet)' }}
-                              className="text-[#64748B] truncate leading-relaxed"
-                            >
-                              {msg.snippet}
-                            </div>
+                                          <div className="flex items-center gap-1 shrink-0">
+                                            {reply.hasAttachments && (
+                                              <Paperclip
+                                                className="w-3 h-3 text-[#64748B]"
+                                                aria-label={t.hasAttachmentAria}
+                                              />
+                                            )}
+                                            <span
+                                              className={`text-[11px] tabular-nums ${
+                                                !replyRead && !isTrashFolder
+                                                  ? 'text-[#2563EB] dark:text-[#60A5FA] font-medium'
+                                                  : 'text-[#64748B]'
+                                              }`}
+                                            >
+                                              {formatListDate(reply.dateIso, t.yesterday)}
+                                            </span>
+                                            {!isSelecting && !isTrashFolder && (
+                                              <>
+                                                <button
+                                                  type="button"
+                                                  onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    onToggleStar(reply.uid);
+                                                  }}
+                                                  aria-label={replyStarred ? t.unstar : t.star}
+                                                  className={`p-0.5 rounded transition-colors cursor-pointer ${
+                                                    replyStarred
+                                                      ? 'text-[#D97706]'
+                                                      : 'text-[#CBD5E1] opacity-0 group-hover:opacity-100 hover:text-[#64748B]'
+                                                  }`}
+                                                >
+                                                  <Star
+                                                    className={`w-3 h-3 ${replyStarred ? 'fill-current' : ''}`}
+                                                  />
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    onDeleteMessageLocal(reply.uid);
+                                                  }}
+                                                  title={t.deleteLocalTitle}
+                                                  aria-label={t.deleteLocalAria}
+                                                  className="p-0.5 rounded text-[#CBD5E1] opacity-0 group-hover:opacity-100 hover:text-[#DC2626] transition-colors cursor-pointer"
+                                                >
+                                                  <Trash2 className="w-3 h-3" />
+                                                </button>
+                                              </>
+                                            )}
+                                          </div>
+                                        </div>
+
+                                        <div className="text-xs text-[#64748B] truncate leading-relaxed">
+                                          {reply.snippet}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              ))}
+                        );
+                      })}
+                    </div>
+                  </section>
+                );
+              })}
 
             {/* Load Older Server Messages */}
             {canPaginateServer &&

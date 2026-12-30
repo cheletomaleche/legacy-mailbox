@@ -1,4 +1,4 @@
-import type { MailAddress } from '../types/mail';
+import type { MailAddress, MailSummary } from '../types/mail';
 
 export function formatListDate(dateIso: string, yesterdayLabel = '昨天'): string {
   const date = new Date(dateIso);
@@ -188,4 +188,65 @@ export function getAvatarTone(seed: string): string {
     hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
   }
   return AVATAR_TONES[hash % AVATAR_TONES.length];
+}
+
+const THREAD_PREFIX_RE = /^(?:(?:re|fwd|fw|rv|r|aw|sv|答覆|回覆|轉寄|回复|转发)(?:\[\d+\])?\s*[:：]\s*)+/i;
+
+export function normalizeThreadSubject(subject: string): string {
+  const cleaned = (subject || '').trim().replace(THREAD_PREFIX_RE, '').trim().replace(/\s+/g, ' ');
+  return cleaned.toLowerCase();
+}
+
+export interface MailThreadGroup {
+  threadKey: string;
+  latest: MailSummary;
+  messages: MailSummary[];
+  participants: string[];
+  unreadCount: number;
+  hasAttachments: boolean;
+  hasStarred: boolean;
+}
+
+export function groupMessagesBySubjectThread(
+  messages: MailSummary[],
+  readSet: Set<string>,
+  starredSet: Set<string>,
+  unknownSenderLabel: string
+): MailThreadGroup[] {
+  if (messages.length === 0) return [];
+  const groups: MailThreadGroup[] = [];
+  const byKey = new Map<string, MailThreadGroup>();
+
+  for (const msg of messages) {
+    const norm = normalizeThreadSubject(msg.subject);
+    const key = norm ? `subj:${norm}` : `uid:${msg.uid}`;
+    let group = byKey.get(key);
+    const senderLabel = formatAddressLabel(msg.from, unknownSenderLabel);
+    const isUnread = !readSet.has(msg.uid);
+    const isStarred = starredSet.has(msg.uid);
+
+    if (!group) {
+      group = {
+        threadKey: key,
+        latest: msg,
+        messages: [msg],
+        participants: [senderLabel],
+        unreadCount: isUnread ? 1 : 0,
+        hasAttachments: Boolean(msg.hasAttachments),
+        hasStarred: isStarred,
+      };
+      byKey.set(key, group);
+      groups.push(group);
+    } else {
+      group.messages.push(msg);
+      if (!group.participants.includes(senderLabel)) {
+        group.participants.push(senderLabel);
+      }
+      if (isUnread) group.unreadCount += 1;
+      if (msg.hasAttachments) group.hasAttachments = true;
+      if (isStarred) group.hasStarred = true;
+    }
+  }
+
+  return groups;
 }

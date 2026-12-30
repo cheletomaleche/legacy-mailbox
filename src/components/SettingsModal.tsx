@@ -9,6 +9,7 @@ import {
   Globe,
   Inbox,
   Info,
+  Layers,
   Loader2,
   Monitor,
   Moon,
@@ -735,6 +736,27 @@ export function SettingsModal({
                     {t.fontCambriaNote}
                   </div>
                 </div>
+              </section>
+
+              {/* Conversation Thread Grouping */}
+              <section className="pt-4 border-t border-[#E5E7EB]">
+                <label className="flex items-start justify-between gap-3 cursor-pointer">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <Layers className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
+                    <div>
+                      <div className="text-sm font-semibold text-[#0F172A]">{t.threadGroupTitle}</div>
+                      <div className="text-xs text-[#64748B] mt-0.5 leading-relaxed">
+                        {t.threadGroupDesc}
+                      </div>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={prefs.groupBySubject}
+                    onChange={(e) => onChangePrefs({ groupBySubject: e.target.checked })}
+                    className="mt-1 w-4 h-4 accent-[#2563EB] rounded shrink-0 cursor-pointer"
+                  />
+                </label>
               </section>
 
               {/* Gmail-style Home Screen Shortcuts (Android APK) */}

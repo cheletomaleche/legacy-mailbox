@@ -6,6 +6,7 @@ export interface AppPreferences {
   theme: ThemeMode;
   fontSize: FontSizeLevel;
   locale: AppLocale;
+  groupBySubject: boolean;
 }
 
 const PREFS_STORAGE_KEY = 'legacymailbox.app_prefs.v1';
@@ -25,6 +26,7 @@ export const DEFAULT_APP_PREFERENCES: AppPreferences = {
   theme: 'system',
   fontSize: 'md',
   locale: detectDefaultLocale(),
+  groupBySubject: true,
 };
 
 export function loadAppPreferences(): AppPreferences {
@@ -47,7 +49,11 @@ export function loadAppPreferences(): AppPreferences {
       parsed.locale === 'zh-TW' || parsed.locale === 'en' || parsed.locale === 'es'
         ? parsed.locale
         : DEFAULT_APP_PREFERENCES.locale;
-    return { theme, fontSize, locale };
+    const groupBySubject =
+      typeof parsed.groupBySubject === 'boolean'
+        ? parsed.groupBySubject
+        : DEFAULT_APP_PREFERENCES.groupBySubject;
+    return { theme, fontSize, locale, groupBySubject };
   } catch {
     return { ...DEFAULT_APP_PREFERENCES };
   }

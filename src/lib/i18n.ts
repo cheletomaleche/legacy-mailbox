@@ -109,6 +109,8 @@ export interface Translations {
   selectAll: string;
   deselectAll: string;
   batchForward: string;
+  batchMarkRead: string;
+  batchMarkUnread: string;
   batchDelete: string;
   batchRestore: string;
   exitSelectionMode: string;
@@ -117,6 +119,14 @@ export interface Translations {
   toastBatchPurged: (n: number) => string;
   toastBatchDraftsDeleted: (n: number) => string;
   toastBatchSentDeleted: (n: number) => string;
+  toastBatchMarkedRead: (n: number) => string;
+  toastBatchMarkedUnread: (n: number) => string;
+  threadGroupToggle: string;
+  threadGroupTitle: string;
+  threadGroupDesc: string;
+  threadExpandAria: string;
+  threadCollapseAria: string;
+  threadCountLabel: (n: number) => string;
   preparingForward: string;
   forwardBatchFailed: string;
   shortcutsTitle: string;
@@ -490,6 +500,8 @@ const ZH_TW: Translations = {
   selectAll: '全選',
   deselectAll: '取消全選',
   batchForward: '轉寄',
+  batchMarkRead: '已讀',
+  batchMarkUnread: '未讀',
   batchDelete: '刪除',
   batchRestore: '還原',
   exitSelectionMode: '結束選取',
@@ -498,6 +510,14 @@ const ZH_TW: Translations = {
   toastBatchPurged: (n) => `已從本機垃圾桶清除 ${n} 封郵件（伺服器原信仍保留）`,
   toastBatchDraftsDeleted: (n) => `已刪除 ${n} 封草稿`,
   toastBatchSentDeleted: (n) => `已移除 ${n} 筆寄件紀錄`,
+  toastBatchMarkedRead: (n) => `已將 ${n} 封郵件標示為已讀`,
+  toastBatchMarkedUnread: (n) => `已將 ${n} 封郵件標示為未讀`,
+  threadGroupToggle: '群組',
+  threadGroupTitle: '依主旨合併對話群組',
+  threadGroupDesc: '將相同主旨的不同人回覆自動歸類成群組，點擊展開或長按整組選取。',
+  threadExpandAria: '展開對話群組',
+  threadCollapseAria: '收合對話群組',
+  threadCountLabel: (n) => `${n} 封回覆`,
   preparingForward: '正在準備轉寄內容…',
   forwardBatchFailed: '讀取欲轉寄的郵件失敗，請稍後再試',
   shortcutsTitle: '桌面捷徑（類 Gmail）',
@@ -863,6 +883,8 @@ const EN: Translations = {
   selectAll: 'All',
   deselectAll: 'None',
   batchForward: 'Forward',
+  batchMarkRead: 'Read',
+  batchMarkUnread: 'Unread',
   batchDelete: 'Delete',
   batchRestore: 'Restore',
   exitSelectionMode: 'Cancel selection',
@@ -871,6 +893,14 @@ const EN: Translations = {
   toastBatchPurged: (n) => `Cleared ${n} email${n > 1 ? 's' : ''} from local trash (kept on server)`,
   toastBatchDraftsDeleted: (n) => `Deleted ${n} draft${n > 1 ? 's' : ''}`,
   toastBatchSentDeleted: (n) => `Removed ${n} sent record${n > 1 ? 's' : ''}`,
+  toastBatchMarkedRead: (n) => `Marked ${n} email${n > 1 ? 's' : ''} as read`,
+  toastBatchMarkedUnread: (n) => `Marked ${n} email${n > 1 ? 's' : ''} as unread`,
+  threadGroupToggle: 'Group',
+  threadGroupTitle: 'Group replies by subject',
+  threadGroupDesc: 'Combine replies from different senders with the same subject into expandable conversation groups.',
+  threadExpandAria: 'Expand conversation',
+  threadCollapseAria: 'Collapse conversation',
+  threadCountLabel: (n) => `${n} messages`,
   preparingForward: 'Preparing emails to forward…',
   forwardBatchFailed: 'Failed to load selected emails for forwarding',
   shortcutsTitle: 'Home Screen Shortcuts',
@@ -1236,6 +1266,8 @@ const ES: Translations = {
   selectAll: 'Todo',
   deselectAll: 'Ninguno',
   batchForward: 'Reenviar',
+  batchMarkRead: 'Leído',
+  batchMarkUnread: 'No leído',
   batchDelete: 'Eliminar',
   batchRestore: 'Restaurar',
   exitSelectionMode: 'Cancelar selección',
@@ -1244,6 +1276,14 @@ const ES: Translations = {
   toastBatchPurged: (n) => `${n} correo(s) quitado(s) de papelera local (conservados en servidor)`,
   toastBatchDraftsDeleted: (n) => `${n} borrador(es) eliminado(s)`,
   toastBatchSentDeleted: (n) => `${n} registro(s) enviado(s) eliminado(s)`,
+  toastBatchMarkedRead: (n) => `${n} correo(s) marcado(s) como leído(s)`,
+  toastBatchMarkedUnread: (n) => `${n} correo(s) marcado(s) como no leído(s)`,
+  threadGroupToggle: 'Grupos',
+  threadGroupTitle: 'Agrupar respuestas por asunto',
+  threadGroupDesc: 'Combina las respuestas de distintos remitentes con el mismo asunto en grupos desplegables.',
+  threadExpandAria: 'Desplegar conversación',
+  threadCollapseAria: 'Contraer conversación',
+  threadCountLabel: (n) => `${n} mensajes`,
   preparingForward: 'Preparando correos para reenviar…',
   forwardBatchFailed: 'Error al cargar los correos para reenviar',
   shortcutsTitle: 'Accesos directos en inicio',
