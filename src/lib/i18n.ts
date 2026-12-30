@@ -285,6 +285,23 @@ export interface Translations {
   tabAppearance: string;
   tabPush: string;
   tabServer: string;
+  tabAccounts: string;
+  accountsSectionTitle: string;
+  accountsEmptyHint: string;
+  addAccountBtn: string;
+  addAccountTitle: string;
+  addAccountSubmit: string;
+  addAccountAdding: string;
+  switchAccountBtn: string;
+  accountActiveBadge: string;
+  removeAccountBtn: string;
+  accountSwitchedToast: (email: string) => string;
+  accountAddedToast: (email: string) => string;
+  accountRemovedToast: string;
+  sidebarAccountsLabel: string;
+  addAccountGmailPreset: string;
+  addAccountStandardPreset: string;
+  addAccountLegacyPreset: string;
 
   // Appearance settings
   languageTitle: string;
@@ -642,6 +659,23 @@ const ZH_TW: Translations = {
   tabAppearance: '外觀與語言',
   tabPush: '新信推播',
   tabServer: '伺服器連線',
+  tabAccounts: '多帳號管理',
+  accountsSectionTitle: '已加入的信箱帳號',
+  accountsEmptyHint: '目前尚未儲存其他帳號，可點下方新增 Gmail 或公司信箱。',
+  addAccountBtn: '新增帳號（Gmail / 其他信箱）',
+  addAccountTitle: '新增信箱帳號',
+  addAccountSubmit: '驗證並加入帳號',
+  addAccountAdding: '正在驗證並加入...',
+  switchAccountBtn: '切換',
+  accountActiveBadge: '使用中',
+  removeAccountBtn: '移除',
+  accountSwitchedToast: (email) => `已切換至 ${email}`,
+  accountAddedToast: (email) => `已新增並切換至 ${email}`,
+  accountRemovedToast: '已移除該帳號',
+  sidebarAccountsLabel: '信箱帳號',
+  addAccountGmailPreset: 'Gmail (IMAP)',
+  addAccountStandardPreset: '標準 IMAP/POP3',
+  addAccountLegacyPreset: '舊版 TLS',
 
   languageTitle: '介面語言',
   languageDesc: '立即切換全站顯示語系',
@@ -995,6 +1029,23 @@ const EN: Translations = {
   tabAppearance: 'Display & Language',
   tabPush: 'Notifications',
   tabServer: 'Mail Server',
+  tabAccounts: 'Accounts',
+  accountsSectionTitle: 'Saved Email Accounts',
+  accountsEmptyHint: 'No additional accounts saved yet. Add Gmail or another mailbox below.',
+  addAccountBtn: 'Add Account (Gmail / Other)',
+  addAccountTitle: 'Add Email Account',
+  addAccountSubmit: 'Sign In & Add Account',
+  addAccountAdding: 'Verifying & adding...',
+  switchAccountBtn: 'Switch',
+  accountActiveBadge: 'Active',
+  removeAccountBtn: 'Remove',
+  accountSwitchedToast: (email) => `Switched to ${email}`,
+  accountAddedToast: (email) => `Added & switched to ${email}`,
+  accountRemovedToast: 'Account removed',
+  sidebarAccountsLabel: 'Accounts',
+  addAccountGmailPreset: 'Gmail (IMAP)',
+  addAccountStandardPreset: 'Standard IMAP/POP3',
+  addAccountLegacyPreset: 'Legacy TLS',
 
   languageTitle: 'Interface Language',
   languageDesc: 'Switch app display language instantly',
@@ -1348,6 +1399,23 @@ const ES: Translations = {
   tabAppearance: 'Pantalla e idioma',
   tabPush: 'Notificaciones',
   tabServer: 'Servidor',
+  tabAccounts: 'Cuentas',
+  accountsSectionTitle: 'Cuentas guardadas',
+  accountsEmptyHint: 'Aún no hay otras cuentas guardadas. Agrega Gmail u otro correo abajo.',
+  addAccountBtn: 'Agregar cuenta (Gmail / Otro)',
+  addAccountTitle: 'Agregar cuenta de correo',
+  addAccountSubmit: 'Iniciar sesión y agregar',
+  addAccountAdding: 'Verificando y agregando...',
+  switchAccountBtn: 'Cambiar',
+  accountActiveBadge: 'Activa',
+  removeAccountBtn: 'Quitar',
+  accountSwitchedToast: (email) => `Cambiado a ${email}`,
+  accountAddedToast: (email) => `Cuenta agregada: ${email}`,
+  accountRemovedToast: 'Cuenta eliminada',
+  sidebarAccountsLabel: 'Cuentas',
+  addAccountGmailPreset: 'Gmail (IMAP)',
+  addAccountStandardPreset: 'IMAP/POP3',
+  addAccountLegacyPreset: 'TLS Antiguo',
 
   languageTitle: 'Idioma de la interfaz',
   languageDesc: 'Cambia el idioma inmediatamente',

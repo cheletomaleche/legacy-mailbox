@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import type { MailDetail, MailSummary, SentMailRecord } from '../types/mail';
-import { fetchAttachmentBlob } from '../lib/api';
+import { fetchAttachmentBlob, openExternalUrl } from '../lib/api';
 import { isNativeMailApp } from '../lib/nativeMail';
 import {
   formatAddressFull,
@@ -31,6 +31,34 @@ import {
   getInitials,
 } from '../lib/format';
 import { useI18n } from '../lib/i18n';
+
+const URL_SPLIT_REGEX = /(https?:\/\/[^\s<>"')\]}]+|mailto:[^\s<>"')\]}]+)/gi;
+
+function renderLinkifiedText(text: string) {
+  const parts = text.split(URL_SPLIT_REGEX);
+  return parts.map((part, idx) => {
+    if (/^(https?:\/\/|mailto:)/i.test(part)) {
+      const cleaned = part.replace(/[.,;:!?]+$/, '');
+      const trailing = part.slice(cleaned.length);
+      return (
+        <span key={idx}>
+          <a
+            href={cleaned}
+            onClick={(e) => {
+              e.preventDefault();
+              void openExternalUrl(cleaned);
+            }}
+            className="text-[#2563EB] dark:text-[#60A5FA] underline break-all cursor-pointer"
+          >
+            {cleaned}
+          </a>
+          {trailing}
+        </span>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
 
 interface MailReaderPaneProps {
   token: string;
@@ -368,7 +396,7 @@ export const MailReaderPane = memo(function MailReaderPane({
               style={{ fontSize: 'var(--fs-reader-body)' }}
               className="mt-6 whitespace-pre-wrap leading-[1.72] text-[#1E293B]"
             >
-              {selectedSent.body || t.noBody}
+              {selectedSent.body ? renderLinkifiedText(selectedSent.body) : t.noBody}
             </div>
           </div>
         </div>
@@ -752,6 +780,30 @@ export const MailReaderPane = memo(function MailReaderPane({
                       : 'allow-popups allow-popups-to-escape-sandbox'
                   }
                   srcDoc={iframeSrcDoc}
+                  onLoad={() => {
+                    try {
+                      const doc = iframeRef.current?.contentDocument;
+                      if (!doc) return;
+                      doc.addEventListener(
+                        'click',
+                        (ev) => {
+                          const target = ev.target as HTMLElement | null;
+                          const anchor = target?.closest?.('a[href]') as HTMLAnchorElement | null;
+                          if (!anchor) return;
+                          const href = anchor.getAttribute('href')?.trim() || '';
+                          if (!href || href.startsWith('#')) return;
+                          if (/^(https?:|mailto:|tel:)/i.test(href)) {
+                            ev.preventDefault();
+                            ev.stopPropagation();
+                            void openExternalUrl(href);
+                          }
+                        },
+                        true
+                      );
+                    } catch {
+                      // Cross-origin sandbox on web falls back to target="_blank"
+                    }
+                  }}
                   style={{ backgroundColor: useDarkPaper ? '#0F172A' : '#FFFFFF' }}
                   className="w-full min-h-[420px] h-[60vh] border-0 rounded-lg"
                 />
@@ -760,8 +812,11 @@ export const MailReaderPane = memo(function MailReaderPane({
                   style={{ fontSize: 'var(--fs-reader-body)' }}
                   className="whitespace-pre-wrap leading-[1.72] text-[#1E293B] break-words"
                 >
-                  {detail.textBody ||
-                    (detail.attachments.length > 0 ? t.noTextAttachmentsHint : t.noTextBody)}
+                  {detail.textBody
+                    ? renderLinkifiedText(detail.textBody)
+                    : detail.attachments.length > 0
+                      ? t.noTextAttachmentsHint
+                      : t.noTextBody}
                 </div>
               )
             ) : null}

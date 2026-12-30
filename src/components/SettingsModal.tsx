@@ -4,12 +4,16 @@ import {
   BatteryCharging,
   Bell,
   CheckCircle2,
+  Eye,
+  EyeOff,
   Globe,
   Inbox,
+  Info,
   Loader2,
   Monitor,
   Moon,
   PenSquare,
+  Plus,
   RefreshCw,
   Search,
   Server,
@@ -18,13 +22,16 @@ import {
   Smartphone,
   Star,
   Sun,
+  Trash2,
   Type,
+  Users,
   X,
 } from 'lucide-react';
-import type { MailServerConfig } from '../types/mail';
+import type { MailLoginPayload, MailServerConfig } from '../types/mail';
 import {
   checkNativePushNow,
   getNativePushConfig,
+  loginMailServer,
   openNativeBatterySettings,
   pinNativeHomeShortcut,
   saveServerPrefs,
@@ -35,40 +42,84 @@ import {
   isNativeMailApp,
   type HomeShortcutAction,
   type NativePushConfig,
+  type SavedAccountInfo,
 } from '../lib/nativeMail';
 import { formatFullDateTime } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import type { AppLocale, AppPreferences, FontSizeLevel, ThemeMode } from '../lib/preferences';
 import { ServerFields } from './ServerFields';
 
-export type SettingsTab = 'appearance' | 'push' | 'server';
+export type SettingsTab = 'appearance' | 'accounts' | 'push' | 'server';
 
 interface SettingsModalProps {
   token: string;
   config: MailServerConfig;
   initialTab?: SettingsTab;
   prefs: AppPreferences;
+  savedAccounts: SavedAccountInfo[];
   onChangePrefs: (patch: Partial<AppPreferences>) => void;
   onClose: () => void;
   onUpdated: (nextConfig: MailServerConfig, messageCount: number) => void;
+  onSwitchAccount: (accountId: string) => Promise<void>;
+  onRemoveAccount: (accountId: string) => Promise<void>;
+  onAccountAdded: (
+    token: string,
+    config: MailServerConfig,
+    messageCount: number,
+    accounts?: SavedAccountInfo[]
+  ) => void;
   onToast: (text: string, tone?: 'success' | 'error') => void;
 }
 
 const HOURS_24 = Array.from({ length: 24 }, (_, i) => i);
+
+const DEFAULT_ADD_GMAIL_CONFIG: MailServerConfig = {
+  username: '',
+  email: '',
+  incomingProtocol: 'IMAP',
+  pop3Host: 'imap.gmail.com',
+  pop3Port: 993,
+  pop3Security: 'SSL',
+  pop3UseSpa: false,
+  smtpHost: 'smtp.gmail.com',
+  smtpPort: 465,
+  smtpSecurity: 'SSL',
+  smtpAuth: true,
+  smtpUseSpa: false,
+  trustSelfSigned: false,
+  allowLegacyTls: false,
+  imapReadOnly: false,
+  fetchLimit: 30,
+};
 
 export function SettingsModal({
   token,
   config,
   initialTab = 'appearance',
   prefs,
+  savedAccounts,
   onChangePrefs,
   onClose,
   onUpdated,
+  onSwitchAccount,
+  onRemoveAccount,
+  onAccountAdded,
   onToast,
 }: SettingsModalProps) {
   const { t, locale } = useI18n();
   const nativeApp = isNativeMailApp();
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+
+  // Add-account state inside Accounts tab
+  const [showAddAccountForm, setShowAddAccountForm] = useState(false);
+  const [addPreset, setAddPreset] = useState<'gmail' | 'standard' | 'legacy'>('gmail');
+  const [addConfig, setAddConfig] = useState<MailServerConfig>(DEFAULT_ADD_GMAIL_CONFIG);
+  const [addPassword, setAddPassword] = useState('');
+  const [showAddPassword, setShowAddPassword] = useState(false);
+  const [showAddAdvanced, setShowAddAdvanced] = useState(false);
+  const [isAddingAccount, setIsAddingAccount] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+  const [switchingAccountId, setSwitchingAccountId] = useState<string | null>(null);
 
   // Server settings state
   const [draft, setDraft] = useState<MailServerConfig>(config);
@@ -247,10 +298,11 @@ export function SettingsModal({
 
         {/* Tab Strip */}
         <div className="px-5 pt-3 pb-2 border-b border-[#E5E7EB] bg-[#F8F9FB]/60 shrink-0">
-          <div className="grid grid-cols-3 gap-1 p-1 bg-[#F1F5F9] rounded-xl">
+          <div className="grid grid-cols-4 gap-1 p-1 bg-[#F1F5F9] rounded-xl">
             {(
               [
                 { id: 'appearance', label: t.tabAppearance, icon: SlidersHorizontal },
+                { id: 'accounts', label: t.tabAccounts, icon: Users },
                 { id: 'push', label: t.tabPush, icon: Bell },
                 { id: 'server', label: t.tabServer, icon: Server },
               ] as const
@@ -262,7 +314,7 @@ export function SettingsModal({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`py-2 px-2 text-xs font-medium rounded-lg transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                  className={`py-2 px-1.5 text-xs font-medium rounded-lg transition-colors flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer ${
                     active
                       ? 'bg-white text-[#0F172A] font-semibold shadow-xs'
                       : 'text-[#475569] hover:text-[#0F172A]'
@@ -278,6 +330,290 @@ export function SettingsModal({
 
         {/* Tab Body */}
         <div className="flex-1 overflow-y-auto px-5 py-5">
+          {activeTab === 'accounts' && (
+            <div className="space-y-5">
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Users className="w-4 h-4 text-[#2563EB]" />
+                    <span className="text-sm font-semibold text-[#0F172A]">{t.accountsSectionTitle}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAddAccountForm((prev) => !prev);
+                      setAddError(null);
+                    }}
+                    className="h-8 px-3 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t.addAccountTitle}</span>
+                  </button>
+                </div>
+
+                {savedAccounts.length === 0 ? (
+                  <p className="text-xs text-[#64748B] bg-[#F8F9FB] border border-[#E5E7EB] rounded-xl p-3.5">
+                    {t.accountsEmptyHint}
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {savedAccounts.map((acc) => {
+                      const isSwitching = switchingAccountId === acc.accountId;
+                      return (
+                        <div
+                          key={acc.accountId}
+                          className={`p-3 rounded-xl border flex items-center justify-between gap-2.5 ${
+                            acc.isActive
+                              ? 'border-[#2563EB] bg-[#EFF4FF]/60'
+                              : 'border-[#E5E7EB] bg-white'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-xs font-semibold text-[#0F172A] truncate">
+                                {acc.email || acc.username}
+                              </span>
+                              {acc.isActive && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-[#2563EB] text-white text-[10px] font-semibold shrink-0">
+                                  {t.accountActiveBadge}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-[#64748B] truncate mt-0.5">
+                              {acc.incomingProtocol} · {acc.host}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {!acc.isActive && (
+                              <button
+                                type="button"
+                                disabled={Boolean(switchingAccountId)}
+                                onClick={async () => {
+                                  setSwitchingAccountId(acc.accountId);
+                                  try {
+                                    await onSwitchAccount(acc.accountId);
+                                    onClose();
+                                  } finally {
+                                    setSwitchingAccountId(null);
+                                  }
+                                }}
+                                className="h-8 px-2.5 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F1F5F9] text-xs font-medium text-[#0F172A] flex items-center gap-1 cursor-pointer"
+                              >
+                                {isSwitching && <Loader2 className="w-3 h-3 animate-spin" />}
+                                <span>{t.switchAccountBtn}</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={Boolean(switchingAccountId)}
+                              onClick={() => void onRemoveAccount(acc.accountId)}
+                              title={t.removeAccountBtn}
+                              aria-label={t.removeAccountBtn}
+                              className="h-8 w-8 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#FEF2F2] hover:border-[#FECACA] text-[#64748B] hover:text-[#DC2626] flex items-center justify-center cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {showAddAccountForm && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setAddError(null);
+                    const cleanUser = addConfig.username.trim();
+                    if (!cleanUser) {
+                      setAddError(addPreset === 'gmail' ? t.errEnterGmail : t.errEnterAccount);
+                      return;
+                    }
+                    if (!addPassword) {
+                      setAddError(addPreset === 'gmail' ? t.errEnterGmailPass : t.errEnterPass);
+                      return;
+                    }
+                    const derivedEmail =
+                      addConfig.email.trim() ||
+                      (cleanUser.includes('@')
+                        ? cleanUser
+                        : `${cleanUser}@${addConfig.pop3Host.trim().replace(/^(pop|imap|mail)\./i, '') || 'example.com'}`);
+                    const payload: MailLoginPayload = {
+                      ...addConfig,
+                      username: cleanUser,
+                      email: derivedEmail,
+                      password: addPassword,
+                    };
+                    setIsAddingAccount(true);
+                    try {
+                      const res = await loginMailServer(payload, true);
+                      saveServerPrefs(res.config);
+                      onAccountAdded(res.token, res.config, res.messageCount, res.accounts);
+                      onToast(t.accountAddedToast(res.config.email), 'success');
+                      onClose();
+                    } catch (err) {
+                      setAddError(err instanceof Error ? err.message : t.errLoginFailed);
+                      setShowAddAdvanced(true);
+                    } finally {
+                      setIsAddingAccount(false);
+                    }
+                  }}
+                  className="p-4 rounded-xl border border-[#BFDBFE] bg-[#F8F9FB] space-y-3.5"
+                >
+                  <div className="text-xs font-semibold text-[#0F172A]">{t.addAccountBtn}</div>
+
+                  {/* Quick Provider Presets */}
+                  <div className="grid grid-cols-3 gap-1 p-1 bg-[#E2E8F0]/60 rounded-lg">
+                    {(
+                      [
+                        { id: 'gmail', label: t.addAccountGmailPreset },
+                        { id: 'standard', label: t.addAccountStandardPreset },
+                        { id: 'legacy', label: t.addAccountLegacyPreset },
+                      ] as const
+                    ).map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        disabled={isAddingAccount}
+                        onClick={() => {
+                          setAddPreset(p.id);
+                          setAddError(null);
+                          if (p.id === 'gmail') {
+                            setAddConfig({ ...DEFAULT_ADD_GMAIL_CONFIG, username: addConfig.username });
+                            setShowAddAdvanced(false);
+                          } else if (p.id === 'standard') {
+                            setAddConfig({
+                              ...DEFAULT_ADD_GMAIL_CONFIG,
+                              username: addConfig.username,
+                              pop3Host: '',
+                              smtpHost: '',
+                            });
+                            setShowAddAdvanced(true);
+                          } else {
+                            setAddConfig({
+                              ...DEFAULT_ADD_GMAIL_CONFIG,
+                              username: addConfig.username,
+                              incomingProtocol: 'POP3',
+                              pop3Host: '',
+                              pop3Port: 110,
+                              pop3Security: 'STARTTLS',
+                              smtpHost: '',
+                              smtpPort: 587,
+                              smtpSecurity: 'STARTTLS',
+                              trustSelfSigned: true,
+                              allowLegacyTls: true,
+                            });
+                            setShowAddAdvanced(true);
+                          }
+                        }}
+                        className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                          addPreset === p.id
+                            ? 'bg-white text-[#0F172A] font-semibold shadow-xs'
+                            : 'text-[#475569] hover:text-[#0F172A]'
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {addPreset === 'gmail' && (
+                    <div className="p-2.5 rounded-lg bg-[#EFF4FF] border border-[#BFDBFE] text-[11px] text-[#1E3A8A] flex items-start gap-2 leading-relaxed">
+                      <Info className="w-3.5 h-3.5 text-[#2563EB] shrink-0 mt-0.5" />
+                      <div>
+                        {t.gmailHelperPrefix}
+                        <strong>{t.gmailPopAccess}</strong>
+                        {t.gmailHelperMid}
+                        <strong>{t.gmailAppPasswordBold}</strong>
+                        {t.gmailHelperSuffix}
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#334155] mb-1">
+                      {t.emailAccountLabel}
+                    </label>
+                    <input
+                      type="text"
+                      disabled={isAddingAccount}
+                      value={addConfig.username}
+                      onChange={(e) => setAddConfig({ ...addConfig, username: e.target.value, email: '' })}
+                      placeholder={addPreset === 'gmail' ? t.accountPlaceholderGmail : t.accountPlaceholderCustom}
+                      className="w-full h-10 px-3 rounded-lg border border-[#E5E7EB] bg-white text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#334155] mb-1">
+                      {addPreset === 'gmail' ? t.gmailPasswordLabel : t.passwordLabel}
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showAddPassword ? 'text' : 'password'}
+                        disabled={isAddingAccount}
+                        value={addPassword}
+                        onChange={(e) => setAddPassword(e.target.value)}
+                        placeholder={addPreset === 'gmail' ? t.gmailPasswordPlaceholder : t.passwordPlaceholder}
+                        className="w-full h-10 pl-3 pr-9 rounded-lg border border-[#E5E7EB] bg-white text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#2563EB]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowAddPassword((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] cursor-pointer"
+                      >
+                        {showAddPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowAddAdvanced((v) => !v)}
+                    className="text-xs font-medium text-[#2563EB] hover:underline cursor-pointer"
+                  >
+                    {showAddAdvanced ? '▾ ' : '▸ '}
+                    {t.tabServer}
+                  </button>
+
+                  {showAddAdvanced && (
+                    <div className="pt-2 border-t border-[#E5E7EB]">
+                      <ServerFields config={addConfig} onChange={setAddConfig} disabled={isAddingAccount} />
+                    </div>
+                  )}
+
+                  {addError && (
+                    <div className="p-2.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] text-xs flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#DC2626]" />
+                      <span>{addError}</span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={isAddingAccount}
+                      onClick={() => setShowAddAccountForm(false)}
+                      className="h-9 px-3.5 rounded-lg border border-[#E5E7EB] bg-white text-xs font-medium text-[#334155] cursor-pointer"
+                    >
+                      {t.cancel}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isAddingAccount}
+                      className="h-9 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {isAddingAccount && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>{isAddingAccount ? t.addAccountAdding : t.addAccountSubmit}</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
+
           {activeTab === 'appearance' && (
             <div className="space-y-6">
               {/* Language */}

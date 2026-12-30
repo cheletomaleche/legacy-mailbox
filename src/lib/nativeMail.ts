@@ -33,20 +33,54 @@ export interface NativePushCheckResult {
   checkedAt?: number;
 }
 
+export interface SavedAccountInfo {
+  accountId: string;
+  email: string;
+  username: string;
+  host: string;
+  incomingProtocol: 'POP3' | 'IMAP' | string;
+  isActive: boolean;
+}
+
 export interface LegacyMailNativePlugin {
   testConnection(payload: MailLoginPayload): Promise<ConnectionTestResult>;
   login(
     payload: MailLoginPayload & { remember?: boolean }
-  ): Promise<{ token: string; config: MailServerConfig; messageCount: number }>;
+  ): Promise<{
+    token: string;
+    config: MailServerConfig;
+    messageCount: number;
+    accounts?: SavedAccountInfo[];
+  }>;
   restoreSession(): Promise<{
     restored: boolean;
     token?: string;
     config?: MailServerConfig;
+    accounts?: SavedAccountInfo[];
   }>;
-  logout(options: { token: string }): Promise<{ ok: boolean }>;
+  listSavedAccounts(): Promise<{ accounts: SavedAccountInfo[] }>;
+  switchAccount(options: { accountId: string }): Promise<{
+    token: string;
+    config: MailServerConfig;
+    accounts: SavedAccountInfo[];
+  }>;
+  removeAccount(options: { accountId: string }): Promise<{
+    ok: boolean;
+    accounts: SavedAccountInfo[];
+    nextSession?: { token: string; config: MailServerConfig };
+  }>;
+  logout(options: { token: string; accountId?: string }): Promise<{
+    ok: boolean;
+    accounts?: SavedAccountInfo[];
+    nextSession?: { token: string; config: MailServerConfig };
+  }>;
   updateSettings(
     options: MailServerConfig & { token: string; password?: string }
-  ): Promise<{ config: MailServerConfig; messageCount: number }>;
+  ): Promise<{
+    config: MailServerConfig;
+    messageCount: number;
+    accounts?: SavedAccountInfo[];
+  }>;
   fetchFolders(options: { token: string }): Promise<{
     folders: ImapFolderInfo[];
   }>;
@@ -141,6 +175,7 @@ export interface LegacyMailNativePlugin {
     packageName: string;
   }>;
   minimizeApp(): Promise<void>;
+  openExternalUrl(options: { url: string }): Promise<{ ok: boolean }>;
 }
 
 export type HomeShortcutAction = 'compose' | 'inbox' | 'starred' | 'search';

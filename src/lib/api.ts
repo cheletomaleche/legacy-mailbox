@@ -272,21 +272,71 @@ export async function restoreNativeSession(): Promise<{
   restored: boolean;
   token?: string;
   config?: MailServerConfig;
+  accounts?: import('./nativeMail').SavedAccountInfo[];
 }> {
   if (!isNativeMailApp()) {
-    return { restored: false };
+    return { restored: false, accounts: [] };
   }
   try {
     return await LegacyMailNative.restoreSession();
   } catch {
-    return { restored: false };
+    return { restored: false, accounts: [] };
   }
+}
+
+export async function listSavedAccounts(): Promise<
+  import('./nativeMail').SavedAccountInfo[]
+> {
+  if (!isNativeMailApp()) return [];
+  try {
+    const res = await LegacyMailNative.listSavedAccounts();
+    return Array.isArray(res?.accounts) ? res.accounts : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function switchSavedAccount(accountId: string): Promise<{
+  token: string;
+  config: MailServerConfig;
+  accounts: import('./nativeMail').SavedAccountInfo[];
+}> {
+  if (!isNativeMailApp()) {
+    throw new Error('多帳號切換僅支援 Android 原生 App');
+  }
+  return LegacyMailNative.switchAccount({ accountId });
+}
+
+export async function removeSavedAccount(accountId: string): Promise<{
+  ok: boolean;
+  accounts: import('./nativeMail').SavedAccountInfo[];
+  nextSession?: { token: string; config: MailServerConfig };
+}> {
+  if (!isNativeMailApp()) {
+    return { ok: true, accounts: [] };
+  }
+  return LegacyMailNative.removeAccount({ accountId });
 }
 
 export async function minimizeNativeApp(): Promise<void> {
   if (isNativeMailApp()) {
     await LegacyMailNative.minimizeApp().catch(() => {});
   }
+}
+
+export async function openExternalUrl(url: string): Promise<void> {
+  const clean = url.trim();
+  if (!clean) return;
+  if (!/^(https?:|mailto:|tel:)/i.test(clean)) return;
+  if (isNativeMailApp()) {
+    try {
+      await LegacyMailNative.openExternalUrl({ url: clean });
+      return;
+    } catch {
+      // Fall through to window.open fallback
+    }
+  }
+  window.open(clean, '_blank', 'noopener,noreferrer');
 }
 
 export async function getNativeAppInfo(): Promise<{
@@ -386,6 +436,7 @@ export async function loginMailServer(
   token: string;
   config: MailServerConfig;
   messageCount: number;
+  accounts?: import('./nativeMail').SavedAccountInfo[];
 }> {
   if (isNativeMailApp()) {
     return LegacyMailNative.login({ ...payload, remember });
@@ -398,10 +449,19 @@ export async function loginMailServer(
   return parseJsonResponse(res);
 }
 
-export async function logoutMailServer(token: string): Promise<void> {
+export async function logoutMailServer(
+  token: string,
+  accountId?: string
+): Promise<{
+  ok?: boolean;
+  accounts?: import('./nativeMail').SavedAccountInfo[];
+  nextSession?: { token: string; config: MailServerConfig };
+} | void> {
   if (isNativeMailApp()) {
-    await LegacyMailNative.logout({ token }).catch(() => {});
-    return;
+    return LegacyMailNative.logout({ token, ...(accountId ? { accountId } : {}) }).catch(() => ({
+      ok: true,
+      accounts: [],
+    }));
   }
   await fetch('/api/auth/logout', {
     method: 'POST',

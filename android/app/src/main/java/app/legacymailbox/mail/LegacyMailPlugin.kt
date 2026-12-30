@@ -94,6 +94,14 @@ class LegacyMailPlugin : Plugin() {
         runAsync(call) { gateway.testConnections(data) }
     }
 
+    private fun accountsJsonArray(): org.json.JSONArray {
+        val arr = org.json.JSONArray()
+        for (acc in sessionStore.listAccounts()) {
+            arr.put(acc.toJson())
+        }
+        return arr
+    }
+
     @PluginMethod
     fun login(call: PluginCall) {
         val data = JSONObject(call.data.toString())
@@ -102,9 +110,8 @@ class LegacyMailPlugin : Plugin() {
             val (res, creds) = gateway.login(data)
             if (remember) {
                 sessionStore.save(creds)
-            } else {
-                sessionStore.clear()
             }
+            res.put("accounts", accountsJsonArray())
             res
         }
     }
@@ -114,27 +121,110 @@ class LegacyMailPlugin : Plugin() {
         runAsync(call) {
             val saved = sessionStore.load()
             if (saved == null) {
-                JSONObject().put("restored", false)
+                JSONObject().put("restored", false).put("accounts", org.json.JSONArray())
             } else {
                 val (token, creds) = gateway.registerRestoredCredentials(saved)
                 JSONObject().apply {
                     put("restored", true)
                     put("token", token)
                     put("config", creds.toPublicConfigJson())
+                    put("accounts", accountsJsonArray())
                 }
             }
         }
     }
 
     @PluginMethod
+    fun listSavedAccounts(call: PluginCall) {
+        runAsync(call) {
+            JSONObject().put("accounts", accountsJsonArray())
+        }
+    }
+
+    @PluginMethod
+    fun switchAccount(call: PluginCall) {
+        val accountId = call.getString("accountId")?.trim().orEmpty()
+        if (accountId.isBlank()) {
+            call.reject("Missing accountId")
+            return
+        }
+        runAsync(call) {
+            val creds = sessionStore.switchTo(accountId)
+                ?: throw IllegalStateException("找不到指定的已儲存帳號")
+            val (token, registered) = gateway.registerRestoredCredentials(creds)
+            JSONObject().apply {
+                put("token", token)
+                put("config", registered.toPublicConfigJson())
+                put("accounts", accountsJsonArray())
+            }
+        }
+    }
+
+    @PluginMethod
+    fun removeAccount(call: PluginCall) {
+        val accountId = call.getString("accountId")?.trim().orEmpty()
+        if (accountId.isBlank()) {
+            call.reject("Missing accountId")
+            return
+        }
+        runAsync(call) {
+            val nextCreds = sessionStore.removeAccount(accountId)
+            val result = JSONObject().apply {
+                put("ok", true)
+                put("accounts", accountsJsonArray())
+            }
+            if (nextCreds != null) {
+                val (token, registered) = gateway.registerRestoredCredentials(nextCreds)
+                result.put(
+                    "nextSession",
+                    JSONObject().apply {
+                        put("token", token)
+                        put("config", registered.toPublicConfigJson())
+                    }
+                )
+            } else {
+                MailPushScheduler.cancel(context.applicationContext)
+                pushPrefs.clearAllOnLogout()
+            }
+            result
+        }
+    }
+
+    @PluginMethod
     fun logout(call: PluginCall) {
         val token = call.getString("token")
+        val accountId = call.getString("accountId")?.trim().orEmpty()
         runAsync(call) {
             gateway.logout(token)
-            sessionStore.clear()
-            MailPushScheduler.cancel(context.applicationContext)
-            pushPrefs.clearAllOnLogout()
-            JSONObject().put("ok", true)
+            val nextCreds = if (accountId.isNotBlank()) {
+                sessionStore.removeAccount(accountId)
+            } else {
+                val active = sessionStore.load()
+                if (active != null) {
+                    sessionStore.removeAccount(SecureSessionStore.accountIdFor(active))
+                } else {
+                    sessionStore.clear()
+                    null
+                }
+            }
+            val result = JSONObject().apply {
+                put("ok", true)
+                put("accounts", accountsJsonArray())
+            }
+            if (nextCreds != null) {
+                val (nextToken, registered) = gateway.registerRestoredCredentials(nextCreds)
+                result.put(
+                    "nextSession",
+                    JSONObject().apply {
+                        put("token", nextToken)
+                        put("config", registered.toPublicConfigJson())
+                    }
+                )
+            } else {
+                MailPushScheduler.cancel(context.applicationContext)
+                pushPrefs.clearAllOnLogout()
+            }
+            result
         }
     }
 
@@ -147,6 +237,7 @@ class LegacyMailPlugin : Plugin() {
             if (sessionStore.hasSaved()) {
                 sessionStore.save(updatedCreds)
             }
+            res.put("accounts", accountsJsonArray())
             res
         }
     }
@@ -514,7 +605,7 @@ class LegacyMailPlugin : Plugin() {
                 }
                 val info = ShortcutInfoCompat.Builder(appCtx, shortcutId)
                     .setShortLabel(shortLabel)
-                    .setLongLabel("Legacy MailBox · $shortLabel")
+                    .setLongLabel("OTO MAIL · $shortLabel")
                     .setIcon(IconCompat.createWithResource(appCtx, iconRes))
                     .setIntent(launchIntent)
                     .build()
@@ -555,6 +646,37 @@ class LegacyMailPlugin : Plugin() {
             activity?.moveTaskToBack(true)
         }
         call.resolve()
+    }
+
+    @PluginMethod
+    fun openExternalUrl(call: PluginCall) {
+        val raw = call.getString("url")?.trim().orEmpty()
+        if (raw.isBlank()) {
+            call.reject("Missing URL")
+            return
+        }
+        val uri = try {
+            Uri.parse(raw)
+        } catch (_: Throwable) {
+            call.reject("Invalid URL")
+            return
+        }
+        val scheme = uri.scheme?.lowercase().orEmpty()
+        if (scheme != "http" && scheme != "https" && scheme != "mailto" && scheme != "tel") {
+            call.reject("Unsupported URL scheme: $scheme")
+            return
+        }
+        activity?.runOnUiThread {
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+                call.resolve(JSObject().put("ok", true))
+            } catch (err: Throwable) {
+                call.reject(err.message ?: "Unable to open external link")
+            }
+        } ?: call.reject("Activity unavailable")
     }
 
     private fun saveBytesToDownloads(filename: String, mimeType: String, bytes: ByteArray): String {

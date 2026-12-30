@@ -10,6 +10,7 @@ import {
   Mail,
   Moon,
   PenSquare,
+  Plus,
   Send,
   Settings,
   ShieldAlert,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import type { ImapFolderInfo, MailServerConfig } from '../types/mail';
 import { getNativeAppInfo } from '../lib/api';
+import type { SavedAccountInfo } from '../lib/nativeMail';
 import { useI18n } from '../lib/i18n';
 import type { FontSizeLevel } from '../lib/preferences';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -36,8 +38,27 @@ export type MailFolder =
 
 const FONT_LEVELS: FontSizeLevel[] = ['sm', 'md', 'lg', 'xl'];
 
+const ACCOUNT_DOT_COLORS = [
+  'bg-blue-500',
+  'bg-emerald-500',
+  'bg-amber-500',
+  'bg-rose-500',
+  'bg-violet-500',
+];
+
+function shortAccountLabel(acc: SavedAccountInfo): string {
+  const email = (acc.email || acc.username || '').trim();
+  if (!email) return acc.host;
+  const [local, domain] = email.split('@');
+  if (domain && /gmail\.com$/i.test(domain)) {
+    return `${local}@gmail`;
+  }
+  return local || email;
+}
+
 interface MailSidebarProps {
   config: MailServerConfig;
+  savedAccounts?: SavedAccountInfo[];
   activeFolder: MailFolder;
   imapFolders?: ImapFolderInfo[];
   unreadCount: number;
@@ -57,11 +78,14 @@ interface MailSidebarProps {
   onSelectFolder: (folder: MailFolder) => void;
   onCompose: () => void;
   onOpenSettings: () => void;
+  onOpenAddAccount: () => void;
+  onSwitchAccount: (accountId: string) => void;
   onLogout: () => void;
 }
 
 export const MailSidebar = memo(function MailSidebar({
   config,
+  savedAccounts = [],
   activeFolder,
   imapFolders = [],
   unreadCount,
@@ -81,6 +105,8 @@ export const MailSidebar = memo(function MailSidebar({
   onSelectFolder,
   onCompose,
   onOpenSettings,
+  onOpenAddAccount,
+  onSwitchAccount,
   onLogout,
 }: MailSidebarProps) {
   const { t } = useI18n();
@@ -158,6 +184,69 @@ export const MailSidebar = memo(function MailSidebar({
         >
           <X className="w-4 h-4" />
         </button>
+      </div>
+
+      {/* Account Labels / Quick Switcher */}
+      <div className="px-3 pt-2.5 pb-2 border-b border-[#E5E7EB] shrink-0">
+        <div className="flex items-center justify-between mb-1.5 px-0.5">
+          <span className="text-[11px] font-semibold text-[#64748B] tracking-wide">
+            {t.sidebarAccountsLabel}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              onOpenAddAccount();
+              onCloseMobile();
+            }}
+            title={t.addAccountBtn}
+            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#EFF4FF] transition-colors cursor-pointer"
+          >
+            <Plus className="w-3 h-3" />
+            <span>{t.addAccountTitle}</span>
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {(savedAccounts.length > 0
+            ? savedAccounts
+            : [
+                {
+                  accountId: `${config.email}|${config.pop3Host}`,
+                  email: config.email,
+                  username: config.username,
+                  host: config.pop3Host,
+                  incomingProtocol: config.incomingProtocol,
+                  isActive: true,
+                },
+              ]
+          ).map((acc, idx) => {
+            const dotColor = ACCOUNT_DOT_COLORS[idx % ACCOUNT_DOT_COLORS.length];
+            return (
+              <button
+                key={acc.accountId}
+                type="button"
+                title={`${acc.email} (${acc.incomingProtocol} · ${acc.host})`}
+                onClick={() => {
+                  if (!acc.isActive) {
+                    onSwitchAccount(acc.accountId);
+                    onCloseMobile();
+                  }
+                }}
+                className={`max-w-full inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer border ${
+                  acc.isActive
+                    ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-xs font-semibold'
+                    : 'bg-white text-[#334155] border-[#E5E7EB] hover:border-[#BFDBFE] hover:bg-[#EFF4FF]'
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    acc.isActive ? 'bg-white' : dotColor
+                  }`}
+                />
+                <span className="truncate max-w-[165px]">{shortAccountLabel(acc)}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Primary Compose Action */}

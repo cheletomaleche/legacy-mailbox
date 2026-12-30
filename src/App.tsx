@@ -24,6 +24,7 @@ import {
   imapDeleteMessages,
   imapMoveMessages,
   imapSetFlags,
+  listSavedAccounts,
   loadDrafts,
   loadInboxCache,
   loadLocalFlags,
@@ -31,6 +32,7 @@ import {
   loadSentMessages,
   logoutMailServer,
   minimizeNativeApp,
+  removeSavedAccount,
   restoreNativeSession,
   saveDrafts,
   saveInboxCache,
@@ -38,8 +40,9 @@ import {
   saveSentMessages,
   sendMailMessage,
   setNativeSystemBarStyle,
+  switchSavedAccount,
 } from './lib/api';
-import { isNativeMailApp, type HomeShortcutAction } from './lib/nativeMail';
+import { isNativeMailApp, type HomeShortcutAction, type SavedAccountInfo } from './lib/nativeMail';
 import {
   loadContacts,
   mergeContactsFromAddresses,
@@ -536,11 +539,23 @@ export default function App() {
     t,
   ]);
 
+  const [savedAccounts, setSavedAccounts] = useState<SavedAccountInfo[]>([]);
+
   const handleAuthenticated = useCallback(
-    (newToken: string, verifiedConfig: MailServerConfig, messageCount: number) => {
+    (
+      newToken: string,
+      verifiedConfig: MailServerConfig,
+      messageCount: number,
+      accounts?: SavedAccountInfo[]
+    ) => {
       const key = verifiedConfig.email || verifiedConfig.username;
       setToken(newToken);
       setServerConfig(verifiedConfig);
+      if (Array.isArray(accounts)) {
+        setSavedAccounts(accounts);
+      } else if (isNativeMailApp()) {
+        void listSavedAccounts().then(setSavedAccounts);
+      }
       setTotalServerCount(messageCount);
       setLoadMoreError(null);
       setDetailCache({});
@@ -586,13 +601,70 @@ export default function App() {
     [syncInbox, loadImapFoldersSafe]
   );
 
+  const handleSwitchAccount = useCallback(
+    async (accountId: string) => {
+      try {
+        const res = await switchSavedAccount(accountId);
+        handleAuthenticated(res.token, res.config, 0, res.accounts);
+        showToast(tRef.current.accountSwitchedToast(res.config.email || res.config.username));
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : tRef.current.errLoginFailed, 'error');
+      }
+    },
+    [handleAuthenticated, showToast]
+  );
+
+  const handleRemoveAccount = useCallback(
+    async (accountId: string) => {
+      try {
+        const res = await removeSavedAccount(accountId);
+        setSavedAccounts(res.accounts);
+        showToast(tRef.current.accountRemovedToast);
+        if (res.nextSession) {
+          const currentId = `${serverConfig.email.trim().toLowerCase()}|${serverConfig.pop3Host.trim().toLowerCase()}`;
+          if (currentId === accountId.toLowerCase()) {
+            handleAuthenticated(res.nextSession.token, res.nextSession.config, 0, res.accounts);
+          }
+        } else if (res.accounts.length === 0) {
+          setToken(null);
+          messagesRef.current = [];
+          setMessages([]);
+          setImapFolders([]);
+          setFolderMessages({});
+          setDetailCache({});
+          setSettingsTab(null);
+        }
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : tRef.current.errLoginFailed, 'error');
+      }
+    },
+    [serverConfig.email, serverConfig.pop3Host, handleAuthenticated, showToast]
+  );
+
   const handleLogout = useCallback(async () => {
     if (accountKey) {
       clearInboxCache(accountKey);
     }
+    let nextRes:
+      | {
+          accounts?: SavedAccountInfo[];
+          nextSession?: { token: string; config: MailServerConfig };
+        }
+      | void = undefined;
     if (token) {
-      await logoutMailServer(token);
+      nextRes = await logoutMailServer(token);
     }
+    if (nextRes && nextRes.nextSession) {
+      handleAuthenticated(
+        nextRes.nextSession.token,
+        nextRes.nextSession.config,
+        0,
+        nextRes.accounts
+      );
+      showToast(tRef.current.accountSwitchedToast(nextRes.nextSession.config.email));
+      return;
+    }
+    setSavedAccounts([]);
     setToken(null);
     messagesRef.current = [];
     setMessages([]);
@@ -611,7 +683,7 @@ export default function App() {
     setSelectedIds(new Set());
     setComposeDraft(null);
     setSettingsTab(null);
-  }, [accountKey, token]);
+  }, [accountKey, token, handleAuthenticated, showToast]);
 
   const detailCacheKey = (folder: string | undefined, uid: string) =>
     folder ? `${folder}::${uid}` : uid;
@@ -932,6 +1004,9 @@ export default function App() {
           const key = verifiedConfig.email || verifiedConfig.username;
           setToken(res.token);
           setServerConfig(verifiedConfig);
+          if (Array.isArray(res.accounts)) {
+            setSavedAccounts(res.accounts);
+          }
           const flags = loadLocalFlags(key);
           setReadUids(flags.readUids);
           setStarredUids(flags.starredUids);
@@ -1720,6 +1795,7 @@ export default function App() {
           {/* Left Navigation Rail */}
           <MailSidebar
             config={serverConfig}
+            savedAccounts={savedAccounts}
             activeFolder={activeFolder}
             imapFolders={imapFolders}
             unreadCount={unreadCount}
@@ -1739,6 +1815,8 @@ export default function App() {
             onSelectFolder={handleSelectFolder}
             onCompose={handleOpenComposeBlank}
             onOpenSettings={handleOpenAppearanceSettings}
+            onOpenAddAccount={() => setSettingsTab('accounts')}
+            onSwitchAccount={(accId) => void handleSwitchAccount(accId)}
             onLogout={handleLogout}
           />
 
@@ -1871,6 +1949,7 @@ export default function App() {
               config={serverConfig}
               initialTab={settingsTab}
               prefs={appPrefs}
+              savedAccounts={savedAccounts}
               onChangePrefs={updateAppPrefs}
               onClose={() => setSettingsTab(null)}
               onUpdated={(nextConfig, count) => {
@@ -1886,6 +1965,9 @@ export default function App() {
                 }
                 void syncInbox(token, nextConfig.email, nextConfig.fetchLimit, true, 'replace');
               }}
+              onSwitchAccount={handleSwitchAccount}
+              onRemoveAccount={handleRemoveAccount}
+              onAccountAdded={handleAuthenticated}
               onToast={showToast}
             />
           )}
