@@ -6,11 +6,12 @@ interface ServerFieldsProps {
   config: MailServerConfig;
   onChange: (next: MailServerConfig) => void;
   disabled?: boolean;
+  hidePresets?: boolean;
 }
 
 const FETCH_LIMIT_OPTIONS = [15, 30, 50];
 
-export function ServerFields({ config, onChange, disabled }: ServerFieldsProps) {
+export function ServerFields({ config, onChange, disabled, hidePresets = false }: ServerFieldsProps) {
   const { t } = useI18n();
   const nativeApp = isNativeMailApp();
   const isImap = config.incomingProtocol === 'IMAP';
@@ -112,50 +113,52 @@ export function ServerFields({ config, onChange, disabled }: ServerFieldsProps) 
   return (
     <div className="space-y-5">
       {/* Quick Presets */}
-      <div>
-        <div className="text-xs font-medium text-[#475569] mb-2">{t.quickPresets}</div>
-        <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#F1F5F9] rounded-lg">
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => applyPreset('legacy-tls')}
-            className={`px-2 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              config.allowLegacyTls
-                ? 'bg-white text-[#0F172A] shadow-xs'
-                : 'text-[#475569] hover:text-[#0F172A]'
-            }`}
-          >
-            Legacy TLS
-          </button>
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => applyPreset('standard-imap')}
-            className={`px-2 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              !config.allowLegacyTls && config.incomingProtocol === 'IMAP' && config.pop3Host !== 'imap.gmail.com'
-                ? 'bg-white text-[#0F172A] shadow-xs'
-                : 'text-[#475569] hover:text-[#0F172A]'
-            }`}
-          >
-            IMAP (993/465)
-          </button>
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => applyPreset('gmail')}
-            className={`px-2 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              config.pop3Host === 'pop.gmail.com' || config.pop3Host === 'imap.gmail.com'
-                ? 'bg-white text-[#0F172A] shadow-xs'
-                : 'text-[#475569] hover:text-[#0F172A]'
-            }`}
-          >
-            Gmail ({nativeApp ? 'IMAP' : 'SSL'})
-          </button>
+      {!hidePresets && (
+        <div>
+          <div className="text-xs font-medium text-[#475569] mb-2">{t.quickPresets}</div>
+          <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#F1F5F9] rounded-lg">
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => applyPreset('legacy-tls')}
+              className={`px-2 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                config.allowLegacyTls
+                  ? 'bg-white text-[#0F172A] shadow-xs'
+                  : 'text-[#475569] hover:text-[#0F172A]'
+              }`}
+            >
+              Legacy TLS
+            </button>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => applyPreset('standard-imap')}
+              className={`px-2 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                !config.allowLegacyTls && config.incomingProtocol === 'IMAP' && config.pop3Host !== 'imap.gmail.com'
+                  ? 'bg-white text-[#0F172A] shadow-xs'
+                  : 'text-[#475569] hover:text-[#0F172A]'
+              }`}
+            >
+              IMAP (993/465)
+            </button>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => applyPreset('gmail')}
+              className={`px-2 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                config.pop3Host === 'pop.gmail.com' || config.pop3Host === 'imap.gmail.com'
+                  ? 'bg-white text-[#0F172A] shadow-xs'
+                  : 'text-[#475569] hover:text-[#0F172A]'
+              }`}
+            >
+              Gmail ({nativeApp ? 'IMAP' : 'SSL'})
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Sender Email Override */}
-      <div className="pt-1 border-t border-[#E5E7EB]">
+      <div className={hidePresets ? '' : 'pt-1 border-t border-[#E5E7EB]'}>
         <label className="block text-xs text-[#475569] mb-1 pt-2">
           {t.senderEmailOverrideLabel(config.pop3Host)}
         </label>
@@ -164,7 +167,11 @@ export function ServerFields({ config, onChange, disabled }: ServerFieldsProps) 
           disabled={disabled}
           value={config.email}
           onChange={(e) => update({ email: e.target.value })}
-          placeholder={`${config.username || 'user'}@${config.pop3Host.replace(/^(pop|imap|mail)\./i, '') || 'example.com'}`}
+          placeholder={
+            config.username.includes('@')
+              ? config.username
+              : `${config.username || 'user'}@${config.pop3Host.replace(/^(pop|imap|mail)\./i, '') || 'example.com'}`
+          }
           className="w-full h-9 px-3 rounded-lg border border-[#E5E7EB] bg-white text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 transition-colors"
         />
       </div>

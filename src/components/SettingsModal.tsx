@@ -32,6 +32,7 @@ import {
   checkNativePushNow,
   getNativePushConfig,
   loginMailServer,
+  openExternalUrl,
   openNativeBatterySettings,
   pinNativeHomeShortcut,
   saveServerPrefs,
@@ -111,7 +112,7 @@ export function SettingsModal({
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
 
   // Add-account state inside Accounts tab
-  const [showAddAccountForm, setShowAddAccountForm] = useState(false);
+  const [showAddAccountForm, setShowAddAccountForm] = useState(initialTab === 'accounts');
   const [addPreset, setAddPreset] = useState<'gmail' | 'standard' | 'legacy'>('gmail');
   const [addConfig, setAddConfig] = useState<MailServerConfig>(DEFAULT_ADD_GMAIL_CONFIG);
   const [addPassword, setAddPassword] = useState('');
@@ -440,11 +441,13 @@ export function SettingsModal({
                       (cleanUser.includes('@')
                         ? cleanUser
                         : `${cleanUser}@${addConfig.pop3Host.trim().replace(/^(pop|imap|mail)\./i, '') || 'example.com'}`);
+                    const normalizedPassword =
+                      addPreset === 'gmail' ? addPassword.replace(/\s+/g, '') : addPassword;
                     const payload: MailLoginPayload = {
                       ...addConfig,
                       username: cleanUser,
                       email: derivedEmail,
-                      password: addPassword,
+                      password: normalizedPassword,
                     };
                     setIsAddingAccount(true);
                     try {
@@ -520,14 +523,23 @@ export function SettingsModal({
                   </div>
 
                   {addPreset === 'gmail' && (
-                    <div className="p-2.5 rounded-lg bg-[#EFF4FF] border border-[#BFDBFE] text-[11px] text-[#1E3A8A] flex items-start gap-2 leading-relaxed">
-                      <Info className="w-3.5 h-3.5 text-[#2563EB] shrink-0 mt-0.5" />
-                      <div>
-                        {t.gmailHelperPrefix}
-                        <strong>{t.gmailPopAccess}</strong>
-                        {t.gmailHelperMid}
-                        <strong>{t.gmailAppPasswordBold}</strong>
-                        {t.gmailHelperSuffix}
+                    <div className="space-y-2">
+                      <div className="p-2.5 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[11px] text-[#166534] flex items-start gap-2 leading-relaxed">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A] shrink-0 mt-0.5" />
+                        <span>{t.gmailPresetReady}</span>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-[#EFF4FF] border border-[#BFDBFE] text-[11px] text-[#1E3A8A] space-y-1.5 leading-relaxed">
+                        <div className="flex items-start gap-2">
+                          <Info className="w-3.5 h-3.5 text-[#2563EB] shrink-0 mt-0.5" />
+                          <span>{t.gmailImapGuide}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void openExternalUrl('https://myaccount.google.com/apppasswords')}
+                          className="ml-5 inline-flex items-center gap-1 font-semibold text-[#1D4ED8] dark:text-[#93C5FD] underline cursor-pointer"
+                        >
+                          {t.gmailOpenAppPasswords}
+                        </button>
                       </div>
                     </div>
                   )}
@@ -569,18 +581,25 @@ export function SettingsModal({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setShowAddAdvanced((v) => !v)}
-                    className="text-xs font-medium text-[#2563EB] hover:underline cursor-pointer"
-                  >
-                    {showAddAdvanced ? '▾ ' : '▸ '}
-                    {t.tabServer}
-                  </button>
+                  {addPreset !== 'gmail' && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAddAdvanced((v) => !v)}
+                      className="text-xs font-medium text-[#2563EB] hover:underline cursor-pointer"
+                    >
+                      {showAddAdvanced ? '▾ ' : '▸ '}
+                      {t.tabServer}
+                    </button>
+                  )}
 
-                  {showAddAdvanced && (
+                  {addPreset !== 'gmail' && showAddAdvanced && (
                     <div className="pt-2 border-t border-[#E5E7EB]">
-                      <ServerFields config={addConfig} onChange={setAddConfig} disabled={isAddingAccount} />
+                      <ServerFields
+                        config={addConfig}
+                        onChange={setAddConfig}
+                        disabled={isAddingAccount}
+                        hidePresets
+                      />
                     </div>
                   )}
 

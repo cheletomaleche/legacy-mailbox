@@ -302,6 +302,9 @@ export interface Translations {
   addAccountGmailPreset: string;
   addAccountStandardPreset: string;
   addAccountLegacyPreset: string;
+  gmailPresetReady: string;
+  gmailOpenAppPasswords: string;
+  gmailImapGuide: string;
 
   // Appearance settings
   languageTitle: string;
@@ -676,6 +679,9 @@ const ZH_TW: Translations = {
   addAccountGmailPreset: 'Gmail (IMAP)',
   addAccountStandardPreset: '標準 IMAP/POP3',
   addAccountLegacyPreset: '舊版 TLS',
+  gmailPresetReady: '已自動預設 Gmail 伺服器（imap.gmail.com:993 / smtp.gmail.com:465 · SSL），免手動設定！',
+  gmailOpenAppPasswords: '前往 Google 取得 16 碼應用程式密碼 ↗',
+  gmailImapGuide: '請輸入您的 Gmail 信箱與 Google 16 碼「應用程式密碼」（可直接貼上，系統會自動去除空白）。',
 
   languageTitle: '介面語言',
   languageDesc: '立即切換全站顯示語系',
@@ -1046,6 +1052,9 @@ const EN: Translations = {
   addAccountGmailPreset: 'Gmail (IMAP)',
   addAccountStandardPreset: 'Standard IMAP/POP3',
   addAccountLegacyPreset: 'Legacy TLS',
+  gmailPresetReady: 'Gmail server pre-configured (imap.gmail.com:993 / smtp.gmail.com:465 · SSL) — ready to sign in!',
+  gmailOpenAppPasswords: 'Get a 16-digit Google App Password ↗',
+  gmailImapGuide: 'Enter your Gmail address and 16-digit Google App Password (spaces are stripped automatically).',
 
   languageTitle: 'Interface Language',
   languageDesc: 'Switch app display language instantly',
@@ -1416,6 +1425,9 @@ const ES: Translations = {
   addAccountGmailPreset: 'Gmail (IMAP)',
   addAccountStandardPreset: 'IMAP/POP3',
   addAccountLegacyPreset: 'TLS Antiguo',
+  gmailPresetReady: 'Servidor Gmail preconfigurado (imap.gmail.com:993 / smtp.gmail.com:465 · SSL) — ¡listo para entrar!',
+  gmailOpenAppPasswords: 'Obtener contraseña de aplicación de Google (16 dígitos) ↗',
+  gmailImapGuide: 'Ingresa tu correo Gmail y tu Contraseña de aplicación de 16 dígitos (los espacios se quitan automáticamente).',
 
   languageTitle: 'Idioma de la interfaz',
   languageDesc: 'Cambia el idioma inmediatamente',
